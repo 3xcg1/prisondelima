@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Prisoner's Dilemma WebRTC</title>
+  <style>
+    body { font-family: Arial; max-width: 800px; margin: 20px auto; }
+    textarea { width: 100%; height: 120px; }
+    button { margin: 5px 0; padding: 10px; }
+    .box { border: 1px solid #ccc; padding: 10px; margin-bottom: 15px; }
+    .row { display: flex; gap: 10px; }
+    .col { flex: 1; }
+  </style>
+</head>
+<body>
+
+<h2>Prisoner's Dilemma (WebRTC P2P)</h2>
+
+<div class="box">
+  <h3>Step 1: Create / Join</h3>
+  <button onclick="createOffer()">Create Offer (Player A)</button>
+  <button onclick="createAnswer()">Generate Answer (Player B)</button>
+</div>
+
+<div class="box">
+  <h3>Offer</h3>
+  <textarea id="offer"></textarea>
+  <button onclick="setOffer()">Set Offer (for Player B)</button>
+</div>
+
+<div class="box">
+  <h3>Answer</h3>
+  <textarea id="answer"></textarea>
+  <button onclick="setAnswer()">Set Answer (for Player A)</button>
+</div>
+
+<div class="box">
+  <h3>Connection</h3>
+  <div id="status">Not connected</div>
+</div>
+
+<hr>
+
+<div class="box">
+  <h3>Game</h3>
+  <button onclick="sendMove('C')">Cooperate 🤝</button>
+  <button onclick="sendMove('D')">Defect 😈</button>
+  <div id="log"></div>
+</div>
+
+<script>
+let pc;
+let channel;
+
+function log(msg) {
+  document.getElementById("log").innerHTML += msg + "<br>";
+}
+
+function setStatus(msg) {
+  document.getElementById("status").innerText = msg;
+}
+
+function setupPeer() {
+  pc = new RTCPeerConnection();
+
+  pc.ondatachannel = (e) => {
+    channel = e.channel;
+    setupChannel();
+  };
+}
+
+function setupChannel() {
+  channel.onopen = () => setStatus("Connected ✅");
+  channel.onmessage = (e) => log("Opponent: " + e.data);
+}
+
+async function createOffer() {
+  setupPeer();
+  channel = pc.createDataChannel("game");
+  setupChannel();
+
+  let offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  document.getElementById("offer").value =
+    JSON.stringify(pc.localDescription);
+}
+
+async function setOffer() {
+  setupPeer();
+  let offer = JSON.parse(document.getElementById("offer").value);
+  await pc.setRemoteDescription(offer);
+}
+
+async function createAnswer() {
+  let answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+
+  document.getElementById("answer").value =
+    JSON.stringify(pc.localDescription);
+}
+
+async function setAnswer() {
+  let answer = JSON.parse(document.getElementById("answer").value);
+  await pc.setRemoteDescription(answer);
+}
+
+function sendMove(move) {
+  if (channel && channel.readyState === "open") {
+    channel.send(move);
+    log("You: " + move);
+  } else {
+    log("Not connected yet.");
+  }
+}
+</script>
+
+</body>
+</html>

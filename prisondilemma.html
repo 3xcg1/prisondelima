@@ -1,0 +1,162 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Prisoner's Dilemma</title>
+<style>
+body{font-family:system-ui;max-width:1100px;margin:auto;padding:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{border:1px solid #ddd;border-radius:10px;padding:15px}
+button{padding:10px 14px;margin:4px}
+.log{height:260px;overflow:auto;border:1px solid #ddd;padding:8px;background:#fafafa}
+.big{font-size:1.2em;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>Advanced Prisoner's Dilemma</h1>
+<p>Open in two tabs/windows. Join the same room. Choices stay hidden until both players lock in.</p>
+
+<div class="card">
+Room <input id="room" value="room1">
+Name <input id="name" value="Player">
+Rounds to win <input id="target" type="number" value="10" min="1">
+<button onclick="join()">Join Room</button>
+</div>
+
+<div class="grid">
+<div class="card">
+<h3>Round Control</h3>
+<div id="timer" class="big">Timer: --</div>
+<button onclick="choose('C')">🤝 Cooperate</button>
+<button onclick="choose('D')">⚠️ Defect</button>
+<p id="status">Not connected</p>
+</div>
+
+<div class="card">
+<h3>Scoreboard</h3>
+<div id="score">You 0 | Opponent 0</div>
+<div id="round">Round 1</div>
+</div>
+</div>
+
+<div class="card">
+<h3>Event Log</h3>
+<div id="log" class="log"></div>
+</div>
+
+<script>
+let id=Math.random().toString(36).slice(2);
+let bc, room;
+let players={};
+let myScore=0, oppScore=0, round=1;
+let commits={};
+let countdown=null, seconds=20;
+
+function log(t){
+ let el=document.getElementById("log");
+ el.innerHTML += t + "<br>";
+ el.scrollTop=el.scrollHeight;
+}
+
+function send(msg){
+ bc.postMessage({...msg, sender:id});
+}
+
+function join(){
+ room=document.getElementById("room").value;
+ bc=new BroadcastChannel("advpd-"+room);
+
+ bc.onmessage=e=>{
+   const m=e.data;
+   if(m.sender===id) return;
+
+   if(m.type==="hello"){
+      players[m.sender]=m.name;
+      send({type:"helloAck",name:nameVal()});
+   }
+   if(m.type==="helloAck"){
+      players[m.sender]=m.name;
+   }
+   if(m.type==="commit"){
+      commits[m.sender]=m.choice;
+      resolve();
+   }
+   if(m.type==="newround"){
+      resetRound(false);
+   }
+ };
+
+ send({type:"hello",name:nameVal()});
+ document.getElementById("status").innerText="Joined "+room;
+ startTimer();
+}
+
+function nameVal(){
+ return document.getElementById("name").value || "Player";
+}
+
+function choose(choice){
+ commits[id]=choice;
+ send({type:"commit",choice});
+ document.getElementById("status").innerText="Choice locked in.";
+ resolve();
+}
+
+function resolve(){
+ if(Object.keys(commits).length < 2) return;
+
+ const oppId=Object.keys(commits).find(x=>x!==id);
+ const me=commits[id];
+ const opp=commits[oppId];
+
+ let mePts=0, oppPts=0;
+ if(me==="C" && opp==="C"){mePts=3;oppPts=3;}
+ else if(me==="D" && opp==="C"){mePts=5;oppPts=0;}
+ else if(me==="C" && opp==="D"){mePts=0;oppPts=5;}
+ else {mePts=1;oppPts=1;}
+
+ myScore+=mePts;
+ oppScore+=oppPts;
+
+ document.getElementById("score").innerText=`You ${myScore} | Opponent ${oppScore}`;
+ log(`Round ${round}: ${me} vs ${opp} => +${mePts}/+${oppPts}`);
+
+ const target=parseInt(document.getElementById("target").value);
+ if(myScore>=target || oppScore>=target){
+   log("<b>Game Over</b>");
+   return;
+ }
+
+ round++;
+ document.getElementById("round").innerText="Round "+round;
+ send({type:"newround"});
+ resetRound(true);
+}
+
+function resetRound(broadcasted){
+ commits={};
+ document.getElementById("status").innerText="Waiting for choices";
+ startTimer();
+}
+
+function startTimer(){
+ clearInterval(countdown);
+ seconds=20;
+ document.getElementById("timer").innerText="Timer: "+seconds;
+ countdown=setInterval(()=>{
+   seconds--;
+   document.getElementById("timer").innerText="Timer: "+seconds;
+   if(seconds<=0){
+      clearInterval(countdown);
+      if(!commits[id]){
+         commits[id]="C"; // auto cooperate
+         send({type:"commit",choice:"C"});
+         resolve();
+      }
+   }
+ },1000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+# Prisoner's Dilemma Engineering Roadmap
+
+This roadmap supersedes the former planning brief while preserving its requirements: work is milestone-by-milestone, existing working code is preserved, every task is independently verifiable, and no later milestone starts without approval. Task status reflects the Milestone 1 audit conducted on 2026-08-07.
+
+## Current status
+
+- **Estimated project completion:** 6% (Milestone 1 foundation is partial; later milestones are unstarted).
+- **Current blockers:** Milestone 2 is blocked by missing configuration, error handling, socket-event validation, reconnect/liveness policy, and automated tests in Milestone 1.
+- **Recommended next task:** Complete **M1-06: configuration, structured error handling, and Socket.IO validation foundation**.
+
+## Milestone 1 — Application foundation (43% complete)
+
+### Architecture, backend, and Socket.IO
+
+- [x] **M1-01: Create the Express application entry point.** Priority: Critical. Risk Level: Low. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: None. Definition of Done: `npm start` creates the HTTP server and serves the application without code changes.
+- [x] **M1-02: Initialise Socket.IO independently of game rules.** Priority: Critical. Risk Level: Low. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-01. Definition of Done: a Socket.IO client can connect and receive a server-generated ready event.
+- [x] **M1-03: Serve the new frontend as static files.** Priority: Critical. Risk Level: Low. Difficulty: Easy. Estimated Time: 30 min. Dependencies: M1-01. Definition of Done: `GET /` and the browser Socket.IO client asset return HTTP 200.
+- [x] **M1-04: Separate browser connection, UI, and bootstrap modules.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-02, M1-03. Definition of Done: the browser has distinct networking, UI-status, and entry modules with no duplicated connection setup.
+- [x] **M1-05: Verify the basic multiplayer transport handshake manually.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 30 min. Dependencies: M1-02, M1-03. Definition of Done: two connection attempts can be observed, each receives `connection:ready`, and clean disconnects are logged.
+- [x] **M1-06: Add validated configuration, structured error handling, and a Socket.IO event-validation foundation.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-01, M1-02. Definition of Done: configuration is centralised; bad environment values fail safely; server/HTTP/socket errors have safe responses and structured logs; every accepted socket payload passes a reusable validator.
+- [ ] **M1-07: Define environment variables and commit an `.env.example`.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-06. Definition of Done: port, runtime environment, allowed origin, and heartbeat settings are documented without committing secrets.
+- [ ] **M1-08: Implement reconnect and heartbeat/liveness policy.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06, M1-07. Definition of Done: client status reports reconnect lifecycle; configured ping timeout identifies stale sessions; disconnect reasons are logged; the boundary for future room restoration is documented.
+
+### Preservation, quality, and documentation
+
+- [ ] **M1-09: Classify and preserve the three legacy game prototypes.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-03. Definition of Done: each root-level prototype is documented as retained, migrated, or deprecated; no working behavior is silently lost; any server accessibility decision is explicit.
+- [ ] **M1-10: Complete the Milestone 1 project structure.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-06, M1-09. Definition of Done: module ownership and planned later-milestone boundaries are documented; no empty future modules are introduced merely to match the target tree.
+- [ ] **M1-11: Add automated test scripts for HTTP and Socket.IO baseline behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06. Definition of Done: `npm test` covers static delivery, successful handshake, invalid-event handling, and one failure path.
+- [ ] **M1-12: Execute manual, edge-case, and performance-baseline checks.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-08, M1-11. Definition of Done: documented checks cover unavailable server, invalid configuration, malformed event, refresh/reconnect, disconnect, and a basic concurrent-client baseline.
+- [ ] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally.
+- [ ] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
+
+## Milestone 2 — Lobby and match setup (0% complete)
+
+### Rooms and permissions
+
+- [ ] **M2-01: Define room state, lifecycle, limits, and server ownership.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M1-08, M1-11. Definition of Done: an in-memory room model specifies states, capacity, ownership, cleanup, and serialisable public state.
+- [ ] **M2-02: Add validated room-code generation and room creation.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01. Definition of Done: a client creates one room, receives a collision-resistant code, and becomes host only through server authority.
+- [ ] **M2-03: Add validated room lookup and joining.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01, M2-02. Definition of Done: valid joins succeed; nonexistent, full, malformed, and duplicate joins receive stable errors.
+- [ ] **M2-04: Enforce room permissions for host-only operations.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01 through M2-03. Definition of Done: server rejects non-host setting changes and start attempts; permission tests pass.
+- [ ] **M2-05: Implement explicit leave-room and cleanup behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-03. Definition of Done: leaving updates all members, removes empty rooms, and prevents stale membership.
+- [ ] **M2-06: Implement host migration on leave or disconnect.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-05, M1-08. Definition of Done: a deterministic successor is announced, or the room closes under documented rules.
+
+### Lobby UI and setup
+
+- [ ] **M2-07: Create the lobby page and navigation entry points.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-02. Definition of Done: users can choose create room, join room, and return safely with accessible navigation.
+- [ ] **M2-08: Build create/join forms with client-side feedback.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-02, M2-03, M2-07. Definition of Done: forms validate required fields, disable during requests, and show server errors without trusting client validation.
+- [ ] **M2-09: Build a synchronised waiting-room roster and connection indicators.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-03, M2-07. Definition of Done: every member sees current players, host marker, ready state, and join/leave notifications.
+- [ ] **M2-10: Add ready/unready state transitions.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-09. Definition of Done: server persists ready state per member and broadcasts authoritative room state.
+- [ ] **M2-11: Add host match-setting controls for rounds and turn timer.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-04, M2-09. Definition of Done: host can select 5/10/20/50/custom/unlimited rounds and 30/60/90/no timer; server validates ranges and syncs values.
+- [ ] **M2-12: Gate match start and show a pre-match countdown.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-10, M2-11. Definition of Done: only host can start when all required players are ready; all clients receive one synchronised 3–2–1 transition.
+
+### Quality and documentation
+
+- [ ] **M2-13: Handle lobby reconnect, unexpected disconnect, and stale events.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M2-01 through M2-12. Definition of Done: reconnect restores eligible lobby state; disconnect follows host-migration policy; stale events cannot mutate a departed room.
+- [ ] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: automated and two-browser checks cover codes, full rooms, leave, host migration, readiness, invalid settings, and countdown.
+- [ ] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: no duplicate room mutation paths remain; room/event metrics are logged; README, TODO, and CHANGELOG are updated.
+
+## Milestone 3 — Authoritative gameplay (0% complete)
+
+### Game engine and synchronisation
+
+- [ ] **M3-01: Define authoritative game state and legal transitions.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-12, M2-14. Definition of Done: engine states and transition guards cover countdown, choosing, locked, reveal, next round, finished, and abort.
+- [ ] **M3-02: Implement pure Prisoner's Dilemma payoff calculation.** Priority: Critical. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M3-01. Definition of Done: all four choice pairs have tested scores and no browser determines results.
+- [ ] **M3-03: Submit and lock hidden choices server-side.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-01, M3-02, M1-06. Definition of Done: choices are private until both legal submissions; duplicate/late/invalid submissions are rejected.
+- [ ] **M3-04: Reveal choices simultaneously and synchronise score updates.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-03. Definition of Done: both players receive one ordered reveal and identical authoritative totals.
+- [ ] **M3-05: Advance rounds and persist in-memory match history.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-04. Definition of Done: round number, choice pair, payoff, and totals are retained through final round.
+- [ ] **M3-06: Implement round timers and timeout policy.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-11, M3-01. Definition of Done: a server clock emits remaining time; timeout applies documented behavior exactly once.
+
+### Gameplay UI, integrity, and recovery
+
+- [ ] **M3-07: Build cooperate/defect controls and locked-choice UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M3-03. Definition of Done: choice controls disable after submission and never display the opponent's choice pre-reveal.
+- [ ] **M3-08: Build round reveal, scoreboard, and match-history UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-04, M3-05. Definition of Done: displayed round history and totals match server state after every reveal.
+- [ ] **M3-09: Build final match summary and return/play-again flow.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M3-05. Definition of Done: winner/tie, totals, history, and safe lobby return are shown after a final round.
+- [ ] **M3-10: Enforce anti-cheat and complete game-state validation.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-01 through M3-06. Definition of Done: client cannot choose for another player, alter scores, submit outside state, replay old events, or advance the game.
+- [ ] **M3-11: Handle in-match disconnect and reconnect recovery.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M3-01 through M3-10. Definition of Done: documented grace/forfeit policy works; reconnect gets redacted current state without leaking a hidden choice.
+- [ ] **M3-12: Test complete matches and adverse gameplay paths.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M3-01 through M3-11. Definition of Done: tests cover all payoff pairs, simultaneous reveal, timers, duplicates, disconnects, reconnects, final round, and malformed events.
+- [ ] **M3-13: Review gameplay logs, performance, refactoring, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-12. Definition of Done: state transitions are traceable, no client-authoritative path remains, and project docs are updated.
+
+## Milestone 4 — Profiles, statistics, and achievements (0% complete)
+
+### Persistence and profile UX
+
+- [ ] **M4-01: Design SQLite schema and migration strategy.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-12. Definition of Done: schema covers profiles, match summaries, rounds, achievements, versions, indexes, and rollback/backup guidance.
+- [ ] **M4-02: Implement database connection, migration, and error boundary.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M4-01, M1-06. Definition of Done: startup applies migrations safely, errors are logged, and database files are excluded from Git.
+- [ ] **M4-03: Create profile identity and nickname validation.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-02. Definition of Done: nickname length/character rules are server enforced and a stable profile identifier is used.
+- [ ] **M4-04: Add avatar selection with safe asset constraints.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M4-03. Definition of Done: allowed avatars render safely; arbitrary remote upload/URL injection is rejected unless a separate upload design is approved.
+- [ ] **M4-05: Build profile page and local-storage session preference.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-03, M4-04. Definition of Done: profile displays and edits safely; local storage contains only documented non-sensitive preferences.
+
+### Statistics, analysis, and achievements
+
+- [ ] **M4-06: Persist completed match and round history.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M4-02, M3-09. Definition of Done: completed matches are stored transactionally once and can be retrieved by profile.
+- [ ] **M4-07: Calculate profile statistics.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-06. Definition of Done: matches, wins, losses, draws, totals, cooperation/defection counts, and rates are tested against known histories.
+- [ ] **M4-08: Implement explainable behaviour analysis and badges.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Half day. Dependencies: M4-07. Definition of Done: rule thresholds are documented, deterministic, and display the evidence behind each badge.
+- [ ] **M4-09: Implement achievement definitions and idempotent unlock tracking.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-06, M4-07. Definition of Done: each unlock condition is tested; an achievement cannot be awarded twice.
+- [ ] **M4-10: Build statistics, history, and achievement views.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-07 through M4-09. Definition of Done: empty, loading, error, and populated states are accessible and match persisted data.
+
+### Quality and documentation
+
+- [ ] **M4-11: Test persistence, privacy, and data edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M4-01 through M4-10. Definition of Done: tests cover migrations, duplicate writes, missing profiles, corrupt/local storage data, and unauthorized profile access.
+- [ ] **M4-12: Review database performance, security, refactoring, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-11. Definition of Done: indexed queries are profiled, sensitive data policy is documented, and README/TODO/CHANGELOG are current.
+
+## Milestone 5 — AI opponents (0% complete)
+
+### AI framework and strategies
+
+- [ ] **M5-01: Define the AI strategy interface and deterministic test harness.** Priority: Critical. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-02, M3-12. Definition of Done: all strategies receive only permitted match history/context and return one valid move; seeded randomness is testable.
+- [ ] **M5-02: Implement Always Cooperate.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 30 min. Dependencies: M5-01. Definition of Done: strategy always returns cooperate in unit tests.
+- [ ] **M5-03: Implement Always Defect.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 30 min. Dependencies: M5-01. Definition of Done: strategy always returns defect in unit tests.
+- [ ] **M5-04: Implement Random strategy with injectable RNG.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M5-01. Definition of Done: seeded tests demonstrate only valid moves and predictable sequences.
+- [ ] **M5-05: Implement Tit For Tat.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M5-01. Definition of Done: cooperates first and mirrors the opponent's prior move.
+- [ ] **M5-06: Implement Grim Trigger.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M5-01. Definition of Done: cooperates until the opponent defects, then defects thereafter.
+- [ ] **M5-07: Implement Pavlov.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M5-01, M3-02. Definition of Done: behavior follows the documented win-stay/lose-shift rule against all payoff outcomes.
+- [ ] **M5-08: Implement Adaptive AI with bounded, documented adaptation.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M5-01, M5-02 through M5-07. Definition of Done: adaptation uses only match data, has deterministic tests, and cannot emit invalid moves.
+
+### Modes, UI, and quality
+
+- [ ] **M5-09: Add server-authoritative Human-vs-AI match setup.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-11, M3-01, M5-01. Definition of Done: a human can select an allowed strategy and complete a match through the same engine.
+- [ ] **M5-10: Add AI-vs-AI simulation mode.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M5-01 through M5-08. Definition of Done: selected strategies complete bounded matches without browser choice controls.
+- [ ] **M5-11: Add AI selection and strategy-explanation UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M5-09. Definition of Done: choices are accessible, descriptions are accurate, and unavailable modes are not selectable.
+- [ ] **M5-12: Integrate AI match results with statistics safely.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M4-06, M5-09. Definition of Done: AI matches are labelled and counted according to documented profile-statistics policy.
+- [ ] **M5-13: Test strategies, simulations, failures, performance, and documentation.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Half day. Dependencies: M5-01 through M5-12. Definition of Done: strategy matrices, long simulations, invalid configuration, and UI flows pass; docs and changelog are updated.
+
+## Milestone 6 — Product polish and deployment (0% complete)
+
+### Responsive UI and interaction
+
+- [ ] **M6-01: Establish responsive layout rules for desktop, tablet, and mobile.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-15, M3-13, M4-12, M5-13. Definition of Done: core pages meet documented breakpoints with no horizontal overflow or inaccessible controls.
+- [ ] **M6-02: Optimise touch targets and mobile gameplay interactions.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M6-01. Definition of Done: key actions meet touch-size guidance and gameplay is usable on a representative phone viewport.
+- [ ] **M6-03: Implement system-aware dark and light themes.** Priority: Medium. Risk Level: Low. Difficulty: Medium. Estimated Time: Half day. Dependencies: M6-01. Definition of Done: theme preference persists, contrast passes checks, and no state is conveyed by color alone.
+- [ ] **M6-04: Add reduced-motion-safe gameplay and UI animations.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-08, M6-01. Definition of Done: reveal/countdown transitions do not delay authoritative state and respect `prefers-reduced-motion`.
+- [ ] **M6-05: Add optional sound effects with mute persistence.** Priority: Low. Risk Level: Low. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M6-01. Definition of Done: sounds have user control, do not autoplay unexpectedly, and mute setting persists.
+- [ ] **M6-06: Add keyboard shortcuts and full keyboard navigation.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M6-01. Definition of Done: all controls are operable by keyboard; shortcuts do not conflict with text input or browser functions.
+- [ ] **M6-07: Complete accessibility semantics, focus, contrast, and screen-reader review.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Full day. Dependencies: M6-01 through M6-06. Definition of Done: automated checks and manual keyboard/screen-reader passes identify no critical issues.
+- [ ] **M6-08: Standardise actionable error, offline, and loading states.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06, M1-08, M6-01. Definition of Done: every networked page displays accessible loading, recoverable error, and reconnect feedback.
+
+### Performance, security, deployment, and release
+
+- [ ] **M6-09: Profile and optimise browser rendering and Socket.IO traffic.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Half day. Dependencies: M6-01, M3-13. Definition of Done: measured page/render/event baseline exists and avoidable reflows, redundant events, and oversized payloads are removed.
+- [ ] **M6-10: Complete production security review.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M4-12, M5-13. Definition of Done: origin policy, headers, rate/abuse controls, dependency audit, error leakage, and data handling have documented mitigations.
+- [ ] **M6-11: Add deployment configuration for Render Free Tier.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M6-09, M6-10. Definition of Done: build/start settings, environment variables, health check, persistent-data limitations, and rollback procedure are documented and tested.
+- [ ] **M6-12: Run cross-browser, device, load, and release acceptance testing.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M6-01 through M6-11. Definition of Done: supported-browser/device matrix, two-player matches, reconnects, AI, profiles, accessibility, and production smoke tests pass.
+- [ ] **M6-13: Complete final refactoring, operational documentation, and release notes.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M6-12. Definition of Done: no known critical bugs remain; README, deployment/operations guide, TODO, and CHANGELOG are finalised.
+
+## Technical debt and audit findings
+
+- [ ] **TD-01: Replace ad-hoc `console.log` with structured logging.** Covered by M1-06. Current impact: connection logs lack severity, request context, and production controls.
+- [ ] **TD-02: Resolve legacy prototype disposition.** Covered by M1-09. Current impact: three standalone HTML prototypes duplicate experimental game/network logic and are not served by the new application.
+- [ ] **TD-03: Remove fragile single-page DOM assumptions as pages are added.** Covered by M2-07 onward. Current impact: `ui.js` assumes `#connection-status` is present.
+- [ ] **TD-04: Establish test, lint, and review automation.** Covered by M1-11 and M1-13. Current impact: no automated test command or quality gate exists.
+- [ ] **TD-05: Improve minimal project documentation.** Covered by M1-14. Current impact: README lacks setup, architecture, operations, and testing guidance; CHANGELOG is absent.
+
+## Requirements traceability
+
+All original planning requirements are represented above: Milestone 1 includes Express, Socket.IO, configuration, environment variables, logging, error handling, validation, reconnect, heartbeat, static serving, structure, Git, documentation, and testing. Milestones 2–6 include every listed lobby, gameplay, profile/statistics, AI, responsive-design, accessibility, performance, security, testing, documentation, and deployment requirement. Every milestone ends with explicit testing, error-handling/logging review, refactoring/performance review, and documentation work.
+
+**Approval gate:** Stop after each milestone. Obtain approval before implementing the next milestone or making architecture-breaking changes.

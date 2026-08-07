@@ -1,0 +1,28 @@
+import { ValidationError } from "./errors.js";
+import { registerValidatedHandler, validateConnectionAcknowledgement } from "./validation.js";
+
+/** Register real-time events; room and gameplay events remain future milestones. */
+export function registerSocketHandlers(io, logger) {
+  io.on("connection", (socket) => {
+    logger.info("socket.connected", { socketId: socket.id });
+    socket.emit("connection:ready", { socketId: socket.id });
+
+    registerValidatedHandler(
+      socket,
+      "connection:ack",
+      validateConnectionAcknowledgement,
+      ({ socketId }) => {
+        if (socketId !== socket.id) {
+          throw new ValidationError("socketId does not match this connection.");
+        }
+        logger.info("socket.connection_acknowledged", { socketId: socket.id });
+        socket.emit("connection:acknowledged", { socketId: socket.id });
+      },
+      logger,
+    );
+
+    socket.on("disconnect", (reason) => {
+      logger.info("socket.disconnected", { socketId: socket.id, reason });
+    });
+  });
+}

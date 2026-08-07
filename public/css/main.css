@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #1f2937;
+  background: #f3f4f6;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.page-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.card {
+  width: min(100%, 38rem);
+  padding: 2rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(31 41 55 / 12%);
+}
+
+.eyebrow { color: #4f46e5; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.status { font-weight: 700; }
+.status--connected { color: #047857; }
+.status--error { color: #b91c1c; }

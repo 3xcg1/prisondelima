@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Prisoner's Dilemma WebRTC v2</title>
+<style>
+body { font-family: Arial; max-width: 900px; margin: 20px auto; }
+textarea { width: 100%; height: 100px; }
+button { margin: 5px; padding: 10px; }
+.box { border: 1px solid #ccc; padding: 10px; margin-bottom: 15px; }
+.row { display: flex; gap: 10px; }
+.col { flex: 1; }
+#log { background:#f7f7f7; padding:10px; height:200px; overflow:auto; }
+</style>
+</head>
+
+<body>
+
+<h2>Prisoner's Dilemma WebRTC v2 (Real Game)</h2>
+
+<div class="box">
+  <button onclick="createOffer()">Create Offer (Host)</button>
+  <button onclick="createAnswer()">Create Answer (Join)</button>
+</div>
+
+<div class="box">
+  <h3>Offer</h3>
+  <textarea id="offer"></textarea>
+  <button onclick="setOffer()">Set Offer</button>
+</div>
+
+<div class="box">
+  <h3>Answer</h3>
+  <textarea id="answer"></textarea>
+  <button onclick="setAnswer()">Set Answer</button>
+</div>
+
+<div class="box">
+  <div>Status: <span id="status">Not connected</span></div>
+  <div>Round: <span id="round">0</span></div>
+  <div>Score - You: <span id="s1">0</span> | Opponent: <span id="s2">0</span></div>
+</div>
+
+<div class="box">
+  <h3>Choose Move</h3>
+  <button onclick="play('C')">Cooperate 🤝</button>
+  <button onclick="play('D')">Defect 😈</button>
+</div>
+
+<div class="box">
+  <h3>Log</h3>
+  <div id="log"></div>
+</div>
+
+<script>
+let pc, channel;
+
+let round = 0;
+let myMove = null;
+let oppMove = null;
+
+let score = 0;
+let oppScore = 0;
+
+const PAYOFF = {
+  "CC": [3,3],
+  "CD": [0,5],
+  "DC": [5,0],
+  "DD": [1,1]
+};
+
+function log(msg){
+  document.getElementById("log").innerHTML += msg + "<br>";
+}
+
+function updateUI(){
+  document.getElementById("round").innerText = round;
+  document.getElementById("s1").innerText = score;
+  document.getElementById("s2").innerText = oppScore;
+}
+
+function setStatus(s){
+  document.getElementById("status").innerText = s;
+}
+
+function setupPeer(){
+  pc = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  });
+
+  pc.ondatachannel = (e) => {
+    channel = e.channel;
+    setupChannel();
+  };
+}
+
+function setupChannel(){
+  channel.onopen = () => setStatus("Connected ✅");
+
+  channel.onmessage = (e) => {
+    let data = JSON.parse(e.data);
+
+    if(data.type === "move"){
+      oppMove = data.move;
+      log("Opponent played: " + oppMove);
+      resolveRound();
+    }
+  };
+}
+
+async function createOffer(){
+  setupPeer();
+  channel = pc.createDataChannel("game");
+  setupChannel();
+
+  let offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  document.getElementById("offer").value =
+    JSON.stringify(pc.localDescription);
+}
+
+async function setOffer(){
+  setupPeer();
+  let offer = JSON.parse(document.getElementById("offer").value);
+  await pc.setRemoteDescription(offer);
+}
+
+async function createAnswer(){
+  let answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+
+  document.getElementById("answer").value =
+    JSON.stringify(pc.localDescription);
+}
+
+async function setAnswer(){
+  let answer = JSON.parse(document.getElementById("answer").value);
+  await pc.setRemoteDescription(answer);
+}
+
+function play(move){
+  if(!channel || channel.readyState !== "open"){
+    log("Not connected yet");
+    return;
+  }
+
+  myMove = move;
+  log("You played: " + move);
+
+  channel.send(JSON.stringify({
+    type: "move",
+    move
+  }));
+
+  if(oppMove) resolveRound();
+}
+
+function resolveRound(){
+  if(!myMove || !oppMove) return;
+
+  let key = myMove + oppMove;
+  let result = PAYOFF[key];
+
+  score += result[0];
+  oppScore += result[1];
+
+  round++;
+
+  log(`Round ${round} result: You ${result[0]} / Opp ${result[1]}`);
+
+  myMove = null;
+  oppMove = null;
+
+  updateUI();
+}
+</script>
+
+</body>
+</html>
