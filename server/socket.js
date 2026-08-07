@@ -22,6 +22,11 @@ export function registerSocketHandlers(io, logger) {
     );
 
     socket.on("disconnect", (reason) => {
+      // A heartbeat only detects an unreachable transport. Room/session recovery
+      // belongs to the authoritative room model introduced in Milestone 2.
+      if (reason === "ping timeout") {
+        logger.warn("socket.liveness_timeout", { socketId: socket.id });
+      }
       logger.info("socket.disconnected", { socketId: socket.id, reason });
     });
   });

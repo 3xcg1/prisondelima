@@ -14,7 +14,10 @@ const publicDirectory = path.join(__dirname, "..", "public");
 export function createApplication({ config = createConfig(), logger = createLogger() } = {}) {
   const app = express();
   const server = http.createServer(app);
-  const io = new Server(server);
+  const io = new Server(server, {
+    pingInterval: config.socket.pingIntervalMs,
+    pingTimeout: config.socket.pingTimeoutMs,
+  });
 
   app.disable("x-powered-by");
   app.use(express.static(publicDirectory));
@@ -44,7 +47,12 @@ export function startServer() {
     process.exitCode = 1;
   });
   server.listen(config.port, () => {
-    logger.info("server.listening", { port: config.port, environment: config.nodeEnv });
+    logger.info("server.listening", {
+      port: config.port,
+      environment: config.nodeEnv,
+      pingIntervalMs: config.socket.pingIntervalMs,
+      pingTimeoutMs: config.socket.pingTimeoutMs,
+    });
   });
 
   return application;

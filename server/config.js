@@ -2,6 +2,10 @@ import { ConfigurationError } from "./errors.js";
 
 const VALID_ENVIRONMENTS = new Set(["development", "test", "production"]);
 const DEFAULT_PORT = 3000;
+const DEFAULT_SOCKET_PING_INTERVAL_MS = 25_000;
+const DEFAULT_SOCKET_PING_TIMEOUT_MS = 20_000;
+const MIN_SOCKET_DURATION_MS = 1_000;
+const MAX_SOCKET_DURATION_MS = 120_000;
 
 function parsePort(value) {
   if (value === undefined || value === "") {
@@ -20,6 +24,53 @@ function parsePort(value) {
   return port;
 }
 
+function parseClientOrigin(value) {
+  if (value === undefined || value === "") {
+    return null;
+  }
+
+  let origin;
+  try {
+    origin = new URL(value);
+  } catch {
+    throw new ConfigurationError("CLIENT_ORIGIN must be a valid http or https origin.");
+  }
+
+  if (
+    !["http:", "https:"].includes(origin.protocol) ||
+    origin.username ||
+    origin.password ||
+    origin.pathname !== "/" ||
+    origin.search ||
+    origin.hash
+  ) {
+    throw new ConfigurationError("CLIENT_ORIGIN must be a valid http or https origin.");
+  }
+
+  return origin.origin;
+}
+
+function parseSocketDuration(value, settingName, defaultValue) {
+  if (value === undefined || value === "") {
+    return defaultValue;
+  }
+
+  if (!/^\d+$/.test(value)) {
+    throw new ConfigurationError(
+      `${settingName} must be an integer between ${MIN_SOCKET_DURATION_MS} and ${MAX_SOCKET_DURATION_MS} milliseconds.`,
+    );
+  }
+
+  const duration = Number(value);
+  if (duration < MIN_SOCKET_DURATION_MS || duration > MAX_SOCKET_DURATION_MS) {
+    throw new ConfigurationError(
+      `${settingName} must be an integer between ${MIN_SOCKET_DURATION_MS} and ${MAX_SOCKET_DURATION_MS} milliseconds.`,
+    );
+  }
+
+  return duration;
+}
+
 /**
  * Read and validate runtime settings in one place. New environment settings
  * should be added here instead of being read directly in feature modules.
@@ -35,5 +86,18 @@ export function createConfig(environment = process.env) {
   return Object.freeze({
     nodeEnv,
     port: parsePort(environment.PORT),
+    clientOrigin: parseClientOrigin(environment.CLIENT_ORIGIN),
+    socket: Object.freeze({
+      pingIntervalMs: parseSocketDuration(
+        environment.SOCKET_PING_INTERVAL_MS,
+        "SOCKET_PING_INTERVAL_MS",
+        DEFAULT_SOCKET_PING_INTERVAL_MS,
+      ),
+      pingTimeoutMs: parseSocketDuration(
+        environment.SOCKET_PING_TIMEOUT_MS,
+        "SOCKET_PING_TIMEOUT_MS",
+        DEFAULT_SOCKET_PING_TIMEOUT_MS,
+      ),
+    }),
   });
 }

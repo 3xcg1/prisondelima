@@ -4,11 +4,11 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 7% (Milestone 1 foundation is partial; later milestones are unstarted).
-- **Current blockers:** Milestone 2 is blocked by the missing environment-variable contract, heartbeat/liveness policy, automated tests, legacy-prototype disposition, and Milestone 1 documentation/quality gates.
-- **Recommended next task:** Complete **M1-07: define environment variables and commit an `.env.example`**.
+- **Estimated project completion:** 11% (Milestone 1 foundation is partial; later milestones are unstarted).
+- **Current blockers:** Milestone 2 is blocked by missing automated tests, legacy-prototype disposition, and Milestone 1 documentation/quality gates.
+- **Recommended next task:** Complete **M1-09: classify and preserve the three legacy game prototypes**.
 
-## Milestone 1 — Application foundation (47% complete)
+## Milestone 1 — Application foundation (60% complete)
 
 ### Architecture, backend, and Socket.IO
 
@@ -18,9 +18,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-04: Separate browser connection, UI, and bootstrap modules.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-02, M1-03. Definition of Done: the browser has distinct networking, UI-status, and entry modules with no duplicated connection setup.
 - [x] **M1-05: Verify the basic multiplayer transport handshake manually.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 30 min. Dependencies: M1-02, M1-03. Definition of Done: two connection attempts can be observed, each receives `connection:ready`, and clean disconnects are logged.
 - [x] **M1-06: Add validated configuration, structured error handling, and a Socket.IO event-validation foundation.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-01, M1-02. Definition of Done: configuration is centralised; bad environment values fail safely; server/HTTP/socket errors have safe responses and structured logs; every accepted socket payload passes a reusable validator.
-- [ ] **M1-07: Define environment variables and commit an `.env.example`.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-06. Definition of Done: port, runtime environment, allowed origin, and heartbeat settings are documented without committing secrets.
+- [x] **M1-07: Define environment variables and commit an `.env.example`.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-06. Definition of Done: port, runtime environment, allowed origin, and heartbeat settings are documented without committing secrets.
 - [x] **M1-08a: Implement reconnect handling baseline.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-06. Definition of Done: client status reports connection loss, reconnect attempts, retry failures, reconnection failure, and a successful post-reconnect server handshake; no room state is restored.
-- [ ] **M1-08b: Configure heartbeat/liveness policy.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-07, M1-08a. Definition of Done: configured ping timeout identifies stale sessions; disconnect reasons are logged; the boundary for future room restoration is documented.
+- [x] **M1-08b: Configure heartbeat/liveness policy.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-07, M1-08a. Definition of Done: configured ping timeout identifies stale sessions; disconnect reasons are logged; the boundary for future room restoration is documented.
 
 ### Preservation, quality, and documentation
 
