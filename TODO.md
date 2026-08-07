@@ -4,11 +4,11 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 6% (Milestone 1 foundation is partial; later milestones are unstarted).
-- **Current blockers:** Milestone 2 is blocked by missing configuration, error handling, socket-event validation, reconnect/liveness policy, and automated tests in Milestone 1.
-- **Recommended next task:** Complete **M1-06: configuration, structured error handling, and Socket.IO validation foundation**.
+- **Estimated project completion:** 7% (Milestone 1 foundation is partial; later milestones are unstarted).
+- **Current blockers:** Milestone 2 is blocked by the missing environment-variable contract, heartbeat/liveness policy, automated tests, legacy-prototype disposition, and Milestone 1 documentation/quality gates.
+- **Recommended next task:** Complete **M1-07: define environment variables and commit an `.env.example`**.
 
-## Milestone 1 — Application foundation (43% complete)
+## Milestone 1 — Application foundation (47% complete)
 
 ### Architecture, backend, and Socket.IO
 
@@ -19,14 +19,15 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-05: Verify the basic multiplayer transport handshake manually.** Priority: High. Risk Level: Low. Difficulty: Easy. Estimated Time: 30 min. Dependencies: M1-02, M1-03. Definition of Done: two connection attempts can be observed, each receives `connection:ready`, and clean disconnects are logged.
 - [x] **M1-06: Add validated configuration, structured error handling, and a Socket.IO event-validation foundation.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-01, M1-02. Definition of Done: configuration is centralised; bad environment values fail safely; server/HTTP/socket errors have safe responses and structured logs; every accepted socket payload passes a reusable validator.
 - [ ] **M1-07: Define environment variables and commit an `.env.example`.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-06. Definition of Done: port, runtime environment, allowed origin, and heartbeat settings are documented without committing secrets.
-- [ ] **M1-08: Implement reconnect and heartbeat/liveness policy.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06, M1-07. Definition of Done: client status reports reconnect lifecycle; configured ping timeout identifies stale sessions; disconnect reasons are logged; the boundary for future room restoration is documented.
+- [x] **M1-08a: Implement reconnect handling baseline.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-06. Definition of Done: client status reports connection loss, reconnect attempts, retry failures, reconnection failure, and a successful post-reconnect server handshake; no room state is restored.
+- [ ] **M1-08b: Configure heartbeat/liveness policy.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-07, M1-08a. Definition of Done: configured ping timeout identifies stale sessions; disconnect reasons are logged; the boundary for future room restoration is documented.
 
 ### Preservation, quality, and documentation
 
 - [ ] **M1-09: Classify and preserve the three legacy game prototypes.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-03. Definition of Done: each root-level prototype is documented as retained, migrated, or deprecated; no working behavior is silently lost; any server accessibility decision is explicit.
 - [ ] **M1-10: Complete the Milestone 1 project structure.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-06, M1-09. Definition of Done: module ownership and planned later-milestone boundaries are documented; no empty future modules are introduced merely to match the target tree.
 - [ ] **M1-11: Add automated test scripts for HTTP and Socket.IO baseline behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06. Definition of Done: `npm test` covers static delivery, successful handshake, invalid-event handling, and one failure path.
-- [ ] **M1-12: Execute manual, edge-case, and performance-baseline checks.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-08, M1-11. Definition of Done: documented checks cover unavailable server, invalid configuration, malformed event, refresh/reconnect, disconnect, and a basic concurrent-client baseline.
+- [ ] **M1-12: Execute manual, edge-case, and performance-baseline checks.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-08b, M1-11. Definition of Done: documented checks cover unavailable server, invalid configuration, malformed event, refresh/reconnect, disconnect, and a basic concurrent-client baseline.
 - [ ] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally.
 - [ ] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
@@ -34,7 +35,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ### Rooms and permissions
 
-- [ ] **M2-01: Define room state, lifecycle, limits, and server ownership.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M1-08, M1-11. Definition of Done: an in-memory room model specifies states, capacity, ownership, cleanup, and serialisable public state.
+- [ ] **M2-01: Define room state, lifecycle, limits, and server ownership.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M1-08b, M1-11. Definition of Done: an in-memory room model specifies states, capacity, ownership, cleanup, and serialisable public state.
 - [ ] **M2-02: Add validated room-code generation and room creation.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01. Definition of Done: a client creates one room, receives a collision-resistant code, and becomes host only through server authority.
 - [ ] **M2-03: Add validated room lookup and joining.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01, M2-02. Definition of Done: valid joins succeed; nonexistent, full, malformed, and duplicate joins receive stable errors.
 - [ ] **M2-04: Enforce room permissions for host-only operations.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01 through M2-03. Definition of Done: server rejects non-host setting changes and start attempts; permission tests pass.
