@@ -1,0 +1,114 @@
+# Milestone 1 Architecture and Ownership
+
+This document describes the implemented Milestone 1 baseline. It is intentionally smaller than the eventual project structure in `PROJECT_SPEC.md`; later-milestone services are not created until their owning milestone begins.
+
+## Current structure
+
+```text
+prison_dilemma/
+├── server/
+│   ├── config.js
+│   ├── errors.js
+│   ├── logger.js
+│   ├── server.js
+│   ├── socket.js
+│   └── validation.js
+├── public/
+│   ├── css/main.css
+│   ├── index.html
+│   └── js/
+│       ├── main.js
+│       ├── network.js
+│       └── ui.js
+├── test/milestone1.test.js
+├── docs/
+│   ├── legacy-prototypes.md
+│   └── milestone-1-verification.md
+├── .env.example
+├── package.json
+├── PROJECT_SPEC.md
+├── README.md
+└── TODO.md
+```
+
+The root-level `prisondilemma.html`, `pd-webrtc.html`, and `pd-webrtc-v2.html` files are deliberately omitted from the deployed tree above because they are retained legacy prototypes, not application entry points. Their status is defined in [Legacy Prototype Classification](legacy-prototypes.md).
+
+## Frontend boundary (`public/`)
+
+The browser owns presentation and transport feedback only. It must not decide game outcomes, room membership, authorization, or durable state.
+
+| Path | Responsibility |
+| --- | --- |
+| `public/index.html` | Current single-page connection-status shell and module entry point. |
+| `public/css/main.css` | Baseline page and status presentation. |
+| `public/js/main.js` | Binds Socket.IO lifecycle events to user-facing status messages. |
+| `public/js/network.js` | Creates the Socket.IO client with the bounded reconnect policy. It supplies Socket.IO a mutable copy of immutable local defaults. |
+| `public/js/ui.js` | Renders connection and reconnect status to the current page. |
+
+### Current browser lifecycle
+
+1. `network.js` opens the Socket.IO connection.
+2. The server emits `connection:ready`.
+3. `main.js` presents a connected status.
+4. On transport loss, `main.js` presents reconnect attempts; it presents an error after retries are exhausted.
+
+This is transport recovery only. It does not restore a room, player identity, readiness, or game state.
+
+## Backend boundary (`server/`)
+
+The server owns configuration validation, HTTP and Socket.IO transport setup, client-event validation, safe error responses, and operational logging. Future game and room decisions must remain server-authoritative.
+
+| Path | Responsibility |
+| --- | --- |
+| `server/server.js` | Application composition and lifecycle: Express static serving, HTTP error middleware, Socket.IO construction, validated heartbeat settings, and startup/listen logging. |
+| `server/socket.js` | Registers current connection lifecycle events and logs connection, acknowledgement, disconnect, and heartbeat-timeout signals. |
+| `server/config.js` | Sole owner of environment parsing and validation for `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`, `SOCKET_PING_INTERVAL_MS`, and `SOCKET_PING_TIMEOUT_MS`. |
+| `server/validation.js` | Shared wrapper for client-originated Socket.IO events and the current `connection:ack` payload validator. |
+| `server/errors.js` | Shared application/validation/configuration errors, safe client error representation, HTTP 404 handler, and HTTP error middleware. |
+| `server/logger.js` | JSON structured-log factory and severity methods. |
+
+### Current Socket.IO contract
+
+| Direction | Event | Payload / result | Owner |
+| --- | --- | --- | --- |
+| Server → client | `connection:ready` | `{ socketId }` after a transport connection. | `server/socket.js` |
+| Client → server | `connection:ack` | Exact `{ socketId }`; must equal the current socket ID. | `server/socket.js` + `server/validation.js` |
+| Server → client | `connection:acknowledged` | `{ socketId }` after successful acknowledgement. | `server/socket.js` |
+| Server → client | `app:error` | `{ error: { code, message } }` for rejected client payloads. | `server/validation.js` |
+
+Socket.IO configuration applies the validated ping interval and ping timeout. A `ping timeout` is logged as `socket.liveness_timeout`, then as a normal disconnect. The server makes no room or session recovery decision at this stage.
+
+## Cross-cutting ownership
+
+- **Configuration:** `.env.example` documents the non-secret configuration contract; `server/config.js` validates it. Feature modules must consume configuration rather than read `process.env` directly.
+- **Validation:** Every future client-originated Socket.IO event must be registered through `registerValidatedHandler` with an event-specific validator before it changes server state.
+- **Errors:** `server/errors.js` controls HTTP-safe errors. `server/validation.js` converts rejected socket payloads into safe `app:error` events. Stack traces and internal values are not sent to clients.
+- **Logging:** `server/logger.js` owns structured JSON records. Server, connection, disconnect, rejected-event, and liveness events include the relevant safe context.
+- **Static serving:** Express serves `public/` only. It does not expose root-level prototypes.
+
+## Test structure (`test/`)
+
+`test/milestone1.test.js` uses the Node built-in test runner and the installed `socket.io-client`. It starts the existing server on a temporary loopback port and covers:
+
+- Static frontend delivery and the safe HTTP 404 response.
+- Successful `connection:ready` / `connection:ack` lifecycle.
+- Invalid Socket.IO payload rejection through `app:error`.
+- Invalid environment configuration rejection.
+
+Manual browser, heartbeat, reconnect, concurrent-connection, and smoke-performance evidence is retained in [Milestone 1 Verification Record](milestone-1-verification.md).
+
+## Legacy prototype boundary
+
+The root-level prototypes are preserved source files, not runtime dependencies or production endpoints. They use BroadcastChannel or manual WebRTC and contain browser/client-authoritative experiments. Their JavaScript must not be copied into the Socket.IO application. See [Legacy Prototype Classification](legacy-prototypes.md) for inventory, accessibility, and migration boundaries.
+
+## Later-milestone ownership
+
+| Milestone | Components intentionally not yet implemented |
+| --- | --- |
+| M2 — Lobby | Authoritative room lifecycle, room codes, host permissions, readiness, match settings, leave/host migration, and lobby recovery. Likely owners: future `matchmaking`/room module plus lobby UI. |
+| M3 — Gameplay | Authoritative game state machine, payoff engine, choice secrecy, reveal, scores, timers, match history, anti-cheat checks, and in-match recovery. Likely owners: future `gameEngine` module and game UI. |
+| M4 — Profiles | SQLite schema/migrations, profile identity, avatars, persisted history, statistics, behaviour analysis, and achievements. Likely owners: future database, statistics, and achievements modules. |
+| M5 — AI | Strategy interface, individual AI strategies, AI match modes, and AI-statistics integration. Likely owner: future `ai` module. |
+| M6 — Product and deployment | Responsive/UI polish, themes, sound, accessibility, production performance/security review, and Render deployment configuration. |
+
+Creating placeholders for these modules now would be premature. They should be introduced with their milestone, test coverage, and documented event/state contracts.
