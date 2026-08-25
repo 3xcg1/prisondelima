@@ -4,11 +4,11 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 12% (Milestone 1 foundation is partial; later milestones are unstarted).
-- **Current blockers:** Milestone 2 is blocked by legacy-prototype disposition and Milestone 1 documentation/quality gates.
-- **Recommended next task:** Complete **M1-09: classify and preserve the three legacy game prototypes**.
+- **Estimated project completion:** 14% (Milestone 1 foundation is partial; later milestones are unstarted).
+- **Current blockers:** Milestone 2 is blocked by project-structure documentation and Milestone 1 documentation/quality gates.
+- **Recommended next task:** Complete **M1-10: document the Milestone 1 project structure**.
 
-## Milestone 1 — Application foundation (67% complete)
+## Milestone 1 — Application foundation (80% complete)
 
 ### Architecture, backend, and Socket.IO
 
@@ -24,10 +24,10 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ### Preservation, quality, and documentation
 
-- [ ] **M1-09: Classify and preserve the three legacy game prototypes.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-03. Definition of Done: each root-level prototype is documented as retained, migrated, or deprecated; no working behavior is silently lost; any server accessibility decision is explicit.
+- [x] **M1-09: Classify and preserve the three legacy game prototypes.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-03. Definition of Done: each root-level prototype is documented as retained, migrated, or deprecated; no working behavior is silently lost; any server accessibility decision is explicit. Classification: `docs/legacy-prototypes.md`.
 - [ ] **M1-10: Complete the Milestone 1 project structure.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-06, M1-09. Definition of Done: module ownership and planned later-milestone boundaries are documented; no empty future modules are introduced merely to match the target tree.
 - [x] **M1-11: Add automated test scripts for HTTP and Socket.IO baseline behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06. Definition of Done: `npm test` covers static delivery, successful handshake, invalid-event handling, and one failure path.
-- [ ] **M1-12: Execute manual, edge-case, and performance-baseline checks.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-08b, M1-11. Definition of Done: documented checks cover unavailable server, invalid configuration, malformed event, refresh/reconnect, disconnect, and a basic concurrent-client baseline.
+- [x] **M1-12: Execute manual, edge-case, and performance-baseline checks.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-08b, M1-11. Definition of Done: documented checks cover unavailable server, invalid configuration, malformed event, refresh/reconnect, disconnect, and a basic concurrent-client baseline. Verification record: `docs/milestone-1-verification.md`.
 - [ ] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally.
 - [ ] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 

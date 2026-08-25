@@ -10,5 +10,7 @@ const reconnectOptions = Object.freeze({
 
 /** Create the Socket.IO connection used by future lobby and gameplay modules. */
 export function connectToGameServer() {
-  return io(reconnectOptions);
+  // Socket.IO normalizes options by adding internal properties such as `path`.
+  // Keep the defaults immutable but hand the client a fresh mutable copy.
+  return io({ ...reconnectOptions });
 }
