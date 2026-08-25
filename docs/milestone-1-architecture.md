@@ -22,9 +22,12 @@ prison_dilemma/
 │       └── ui.js
 ├── test/milestone1.test.js
 ├── docs/
+│   ├── git-workflow.md
 │   ├── legacy-prototypes.md
+│   ├── milestone-1-architecture.md
 │   └── milestone-1-verification.md
 ├── .env.example
+├── CHANGELOG.md
 ├── package.json
 ├── PROJECT_SPEC.md
 ├── README.md
@@ -80,7 +83,7 @@ Socket.IO configuration applies the validated ping interval and ping timeout. A 
 
 ## Cross-cutting ownership
 
-- **Configuration:** `.env.example` documents the non-secret configuration contract; `server/config.js` validates it. Feature modules must consume configuration rather than read `process.env` directly.
+- **Configuration:** `.env.example` documents the non-secret configuration contract; `server/config.js` validates it. Heartbeat settings are active; `CLIENT_ORIGIN` is validated but origin enforcement is deferred. Feature modules must consume configuration rather than read `process.env` directly.
 - **Validation:** Every future client-originated Socket.IO event must be registered through `registerValidatedHandler` with an event-specific validator before it changes server state.
 - **Errors:** `server/errors.js` controls HTTP-safe errors. `server/validation.js` converts rejected socket payloads into safe `app:error` events. Stack traces and internal values are not sent to clients.
 - **Logging:** `server/logger.js` owns structured JSON records. Server, connection, disconnect, rejected-event, and liveness events include the relevant safe context.

@@ -4,11 +4,11 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 16% (Milestone 1 foundation is partial; later milestones are unstarted).
-- **Current blockers:** Milestone 2 is blocked by final Milestone 1 documentation and completion records.
-- **Recommended next task:** Complete **M1-14: update README, CHANGELOG, and completion records**.
+- **Estimated project completion:** 17% (Milestone 1 is complete; later milestones are unstarted).
+- **Current blockers:** No Milestone 1 blockers remain. Milestone 2 requires explicit approval before work begins.
+- **Recommended next task:** Await approval to begin **M2-01: define room state, lifecycle, limits, and server ownership**.
 
-## Milestone 1 — Application foundation (93% complete)
+## Milestone 1 — Application foundation (100% complete)
 
 ### Architecture, backend, and Socket.IO
 
@@ -29,7 +29,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-11: Add automated test scripts for HTTP and Socket.IO baseline behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M1-06. Definition of Done: `npm test` covers static delivery, successful handshake, invalid-event handling, and one failure path.
 - [x] **M1-12: Execute manual, edge-case, and performance-baseline checks.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M1-08b, M1-11. Definition of Done: documented checks cover unavailable server, invalid configuration, malformed event, refresh/reconnect, disconnect, and a basic concurrent-client baseline. Verification record: `docs/milestone-1-verification.md`.
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
-- [ ] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
+- [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
 ## Milestone 2 — Lobby and match setup (0% complete)
 
@@ -145,11 +145,11 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Technical debt and audit findings
 
-- [ ] **TD-01: Replace ad-hoc `console.log` with structured logging.** Covered by M1-06. Current impact: connection logs lack severity, request context, and production controls.
-- [ ] **TD-02: Resolve legacy prototype disposition.** Covered by M1-09. Current impact: three standalone HTML prototypes duplicate experimental game/network logic and are not served by the new application.
+- [x] **TD-01: Replace ad-hoc `console.log` with structured logging.** Resolved in M1-06 with structured JSON logging for startup, connection, rejection, disconnect, and liveness events.
+- [x] **TD-02: Resolve legacy prototype disposition.** Resolved in M1-09: prototypes are retained unchanged, deprecated from deployment, and documented in `docs/legacy-prototypes.md`.
 - [ ] **TD-03: Remove fragile single-page DOM assumptions as pages are added.** Covered by M2-07 onward. Current impact: `ui.js` assumes `#connection-status` is present.
 - [ ] **TD-04: Establish test, lint, and review automation.** Partially addressed by M1-11 and M1-13. Current impact: `npm test` and documented review gates exist, but linting and enforced CI/pre-merge automation do not.
-- [ ] **TD-05: Improve minimal project documentation.** Covered by M1-14. Current impact: README lacks setup, architecture, operations, and testing guidance; CHANGELOG is absent.
+- [x] **TD-05: Improve minimal project documentation.** Resolved in M1-14 with setup, runtime, architecture, environment, verification, workflow, and changelog documentation.
 
 ## Requirements traceability
 
