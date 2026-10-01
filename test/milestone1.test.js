@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { io } from "socket.io-client";
 import { createConfig } from "../server/config.js";
+import { RoomRegistry, createRoomRecord } from "../server/room-model.js";
+import { createRoomForSocket, generateUniqueRoomCode, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "../server/room-service.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let port;
@@ -137,6 +139,93 @@ test("rejects an invalid Socket.IO payload with a safe error", async (t) => {
   assert.deepEqual(await rejected, [{
     error: { code: "INVALID_PAYLOAD", message: "Payload contains unsupported fields." },
   }]);
+});
+
+test("generates collision-free room codes and fails safely after bounded retries", () => {
+  let randomCall = 0;
+  const choices = [0, 1];
+  const registry = { getByCode: (code) => (code === "AAAAAA" ? { code } : undefined) };
+  const code = generateUniqueRoomCode(registry, {
+    attempts: 2,
+    randomInteger: () => choices[Math.floor(randomCall++ / ROOM_CODE_LENGTH)],
+  });
+  assert.equal(code, "BBBBBB");
+  assert.equal(code.length, ROOM_CODE_LENGTH);
+  assert.equal(ROOM_CODE_ALPHABET.length, 32);
+
+  assert.throws(
+    () => generateUniqueRoomCode({ getByCode: () => true }, { attempts: 1, randomInteger: () => 0 }),
+    { code: "ROOM_CODE_UNAVAILABLE" },
+  );
+});
+
+test("rejects room creation when the active-room limit is reached", () => {
+  const registry = new RoomRegistry({ maxRooms: 1 });
+  registry.add(createRoomRecord({
+    code: "AAAAAA",
+    host: { playerId: "existing-host", displayName: "Existing", socketId: "existing-socket" },
+  }));
+
+  assert.throws(
+    () => createRoomForSocket({ registry, socketId: "new-socket", displayName: "New Host" }),
+    { code: "ROOM_CAPACITY_REACHED" },
+  );
+});
+
+test("creates a room with server-assigned host identity and returns only public room state", async (t) => {
+  const socket = io(`http://127.0.0.1:${port}`, {
+    autoConnect: false,
+    reconnection: false,
+    transports: ["websocket"],
+  });
+  t.after(() => socket.close());
+
+  const ready = waitForEvent(socket, "connection:ready");
+  socket.connect();
+  const [{ socketId }] = await ready;
+
+  const rejected = waitForEvent(socket, "app:error");
+  socket.emit("room:create", { displayName: "Alice", code: "FORGED1", hostPlayerId: "client-host" });
+  assert.equal((await rejected)[0].error.code, "INVALID_PAYLOAD");
+
+  const created = waitForEvent(socket, "room:created");
+  socket.emit("room:create", { displayName: "  Alice  " });
+  const [{ room }] = await created;
+  assert.match(room.code, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(room.state, "waiting");
+  assert.equal(room.players.length, 1);
+  assert.equal(room.players[0].displayName, "Alice");
+  assert.equal(room.players[0].isHost, true);
+  assert.match(room.hostPlayerId, /^[0-9a-f-]{36}$/i);
+  assert.notEqual(room.hostPlayerId, socketId);
+  assert.equal(JSON.stringify(room).includes("socketId"), false);
+
+  const alreadyInRoom = waitForEvent(socket, "app:error");
+  socket.emit("room:create", { displayName: "Alice again" });
+  assert.equal((await alreadyInRoom)[0].error.code, "ALREADY_IN_ROOM");
+});
+
+test("rejects invalid room-create display names", async (t) => {
+  const socket = io(`http://127.0.0.1:${port}`, {
+    autoConnect: false,
+    reconnection: false,
+    transports: ["websocket"],
+  });
+  t.after(() => socket.close());
+
+  const ready = waitForEvent(socket, "connection:ready");
+  socket.connect();
+  await ready;
+
+  const rejected = waitForEvent(socket, "app:error");
+  socket.emit("room:create", { displayName: "   " });
+  assert.equal((await rejected)[0].error.code, "INVALID_DISPLAY_NAME");
+
+  for (const displayName of ["A".repeat(25), "Invalid\u0001Name"]) {
+    const invalidName = waitForEvent(socket, "app:error");
+    socket.emit("room:create", { displayName });
+    assert.equal((await invalidName)[0].error.code, "INVALID_DISPLAY_NAME");
+  }
 });
 
 test("rejects invalid configuration", () => {

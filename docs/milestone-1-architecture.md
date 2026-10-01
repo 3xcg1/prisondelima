@@ -11,6 +11,7 @@ prison_dilemma/
 │   ├── errors.js
 │   ├── logger.js
 │   ├── room-model.js
+│   ├── room-service.js
 │   ├── server.js
 │   ├── socket.js
 │   └── validation.js
@@ -67,13 +68,14 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 
 | Path | Responsibility |
 | --- | --- |
-| `server/server.js` | Application composition and lifecycle: Express static serving, HTTP error middleware, Socket.IO construction, validated heartbeat settings, and startup/listen logging. |
-| `server/socket.js` | Registers current connection lifecycle events and logs connection, acknowledgement, disconnect, and heartbeat-timeout signals. Room events are not wired yet. |
+| `server/server.js` | Application composition and lifecycle: Express static serving, HTTP error middleware, Socket.IO construction, validated heartbeat settings, process-local room registry, and startup/listen logging. |
+| `server/socket.js` | Registers connection lifecycle and validated `room:create` events; logs connection, acknowledgement, room creation, disconnect, and heartbeat-timeout signals. |
 | `server/config.js` | Sole owner of environment parsing and validation for `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`, `SOCKET_PING_INTERVAL_MS`, and `SOCKET_PING_TIMEOUT_MS`. |
 | `server/validation.js` | Shared wrapper for client-originated Socket.IO events and the current `connection:ack` payload validator. |
 | `server/errors.js` | Shared application/validation/configuration errors, safe client error representation, HTTP 404 handler, and HTTP error middleware. |
 | `server/logger.js` | JSON structured-log factory and severity methods. |
 | `server/room-model.js` | M2-01 in-memory room record, bounded registry, socket membership index, legal lifecycle transition guard, empty-room cleanup primitive, and serialisable public-state projection. It does not register network events or generate room codes. |
+| `server/room-service.js` | Generates unique room codes with Node crypto and creates/ registers a room with server-assigned host identity. |
 
 ### Current Socket.IO contract
 
@@ -83,6 +85,9 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Client → server | `connection:ack` | Exact `{ socketId }`; must equal the current socket ID. | `server/socket.js` + `server/validation.js` |
 | Server → client | `connection:acknowledged` | `{ socketId }` after successful acknowledgement. | `server/socket.js` |
 | Server → client | `app:error` | `{ error: { code, message } }` for rejected client payloads. | `server/validation.js` |
+| Client → server | `room:create` | Exact `{ displayName }`; trimmed name must contain 1–24 characters and no control characters. A socket already in a room cannot create another. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
+| Server → client | `room:created` | `{ room }` with the public serialized room state, including server-assigned room code and host player ID. | `server/socket.js` + `server/room-model.js` |
+| Server → client | `app:error` for `room:create` | Stable codes include `INVALID_PAYLOAD`, `INVALID_DISPLAY_NAME`, `ALREADY_IN_ROOM`, `ROOM_CAPACITY_REACHED`, and `ROOM_CODE_UNAVAILABLE`. | `server/validation.js` + `server/room-service.js` |
 
 Socket.IO configuration applies the validated ping interval and ping timeout. A `ping timeout` is logged as `socket.liveness_timeout`, then as a normal disconnect. The server makes no room or session recovery decision at this stage.
 
@@ -121,7 +126,7 @@ The root-level prototypes are preserved source files, not runtime dependencies o
 
 ## Milestone 2 room model (M2-01 implemented)
 
-Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed by normalized room code and a second index from active socket ID to room code. Trusted server services own room mutation; socket handlers will validate requests and call those services rather than accepting client room objects.
+Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed by normalized room code and a second index from active socket ID to room code. Trusted server services own room mutation; socket handlers validate requests and call those services rather than accepting client room objects. `room:create` uses six characters from a 32-character alphabet that excludes ambiguous `I` and `O`; Node's cryptographic `randomInt` selects each character uniformly, and generation retries up to five times if a code is already present.
 
 `createRoomRecord` creates the initial internal record from server-assigned code and host data. An internal room contains:
 
@@ -129,15 +134,15 @@ Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed
 - `state`: `waiting`, `countdown`, or `in_match`; deleting the room is its closed state.
 - `hostPlayerId`: server-assigned ID of the current host.
 - `players`: at most two records with `playerId`, normalized display name, `socketId`, `ready`, and monotonically increasing `joinOrder`.
-- `settings`: round count and turn-timer choice, with defaults selected by the room service.
+- `settings`: round count, turn-timer choice, and visibility, initialized by `createRoomRecord`.
 - `createdAt`: server timestamp used for diagnostics and lifecycle decisions.
 
-The two-player capacity follows the game's pairwise Prisoner's Dilemma format. The service will cap active rooms at 1,000 per process to bound memory use. Empty rooms are deleted immediately. A process restart clears all rooms; persistence and cross-process room sharing are outside Milestone 2. The active socket index prevents a live socket from occupying multiple rooms. A later reconnect design may rebind a member to a new socket, but transport socket IDs are never treated as durable player identity.
+The two-player capacity follows the game's pairwise Prisoner's Dilemma format. `RoomRegistry` caps active rooms at 1,000 per process to bound memory use. Empty rooms are deleted immediately. A process restart clears all rooms; persistence and cross-process room sharing are outside Milestone 2. The active socket index prevents a live socket from occupying multiple rooms. A later reconnect design may rebind a member to a new socket, but transport socket IDs are never treated as durable player identity.
 
 `transitionRoomState` permits `waiting -> countdown`, `countdown -> waiting` when a start is cancelled, and `countdown -> in_match`; terminal `in_match` rooms do not transition further. Eligibility checks before a transition (for example, all players being ready) remain the owning service's responsibility. `serializePublicRoom` returns a fresh, JSON-serialisable projection containing the code, state, public settings, host player ID, and ordered player records (`playerId`, display name, host flag, ready flag, connected flag). It excludes raw socket IDs, reconnect credentials, and internal timestamps. Clients may display this projection but cannot submit it back as authoritative state. `assertRoomRecord` checks allowed states, membership/host consistency, settings shape, capacity, and timestamp before registration or projection.
 
 Room mutation rules: a room starts in `waiting`; only the host may change settings or request a start; transition to `countdown` requires exactly two connected, ready players; gameplay owns the later `in_match` transition. A player leaving in `waiting` or `countdown` causes host migration to the remaining player by lowest `joinOrder`; an empty room is removed. Disconnect handling and reconnect grace policy are implemented in M2-13. M2-06 must apply the same deterministic host succession rule for explicit leave and disconnect. A member leaving during `in_match` is handled by gameplay policy in Milestone 3.
 
-The room model is not connected to Socket.IO and does not expose room creation/join behavior. Those remain M2-02 onward. Reconnect rebinding and updating the socket index after transport loss remain M2-13 responsibilities.
+The room model is connected only to the room-creation event. Joining, leaving, host controls, readiness, countdown, lobby UI, and reconnect rebinding remain later M2 tasks. Updating the socket index after transport loss remains an M2-13 responsibility.
 
 Creating placeholders for these modules now would be premature. They should be introduced with their milestone, test coverage, and documented event/state contracts.

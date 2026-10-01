@@ -50,3 +50,20 @@ export function validateConnectionAcknowledgement(payload) {
 
   return { socketId: payload.socketId };
 }
+
+export function validateRoomCreate(payload) {
+  if (!isPlainObject(payload)) {
+    throw new ValidationError("Payload must be an object.");
+  }
+  requireExactKeys(payload, ["displayName"]);
+
+  if (typeof payload.displayName !== "string") {
+    throw new ValidationError("displayName must be a string.", "INVALID_DISPLAY_NAME");
+  }
+  const displayName = payload.displayName.trim();
+  if (displayName.length === 0 || displayName.length > 24 || /[\u0000-\u001f\u007f]/.test(displayName)) {
+    throw new ValidationError("displayName must be 1 to 24 characters without control characters.", "INVALID_DISPLAY_NAME");
+  }
+
+  return { displayName };
+}

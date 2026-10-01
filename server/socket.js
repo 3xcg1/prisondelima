@@ -1,8 +1,14 @@
 import { ValidationError } from "./errors.js";
-import { registerValidatedHandler, validateConnectionAcknowledgement } from "./validation.js";
+import { RoomRegistry, serializePublicRoom } from "./room-model.js";
+import { createRoomForSocket } from "./room-service.js";
+import {
+  registerValidatedHandler,
+  validateConnectionAcknowledgement,
+  validateRoomCreate,
+} from "./validation.js";
 
-/** Register real-time events; room and gameplay events remain future milestones. */
-export function registerSocketHandlers(io, logger) {
+/** Register current connection events and M2 room creation; other room/game events remain future work. */
+export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegistry() } = {}) {
   io.on("connection", (socket) => {
     logger.info("socket.connected", { socketId: socket.id });
     socket.emit("connection:ready", { socketId: socket.id });
@@ -17,6 +23,26 @@ export function registerSocketHandlers(io, logger) {
         }
         logger.info("socket.connection_acknowledged", { socketId: socket.id });
         socket.emit("connection:acknowledged", { socketId: socket.id });
+      },
+      logger,
+    );
+
+    registerValidatedHandler(
+      socket,
+      "room:create",
+      validateRoomCreate,
+      ({ displayName }) => {
+        const room = createRoomForSocket({
+          registry: roomRegistry,
+          socketId: socket.id,
+          displayName,
+        });
+        logger.info("room.created", {
+          roomCode: room.code,
+          hostPlayerId: room.hostPlayerId,
+          activeRoomCount: roomRegistry.size,
+        });
+        socket.emit("room:created", { room: serializePublicRoom(room) });
       },
       logger,
     );

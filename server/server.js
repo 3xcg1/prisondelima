@@ -6,6 +6,7 @@ import { Server } from "socket.io";
 import { createConfig } from "./config.js";
 import { createHttpErrorHandler, createNotFoundHandler } from "./errors.js";
 import { createLogger } from "./logger.js";
+import { RoomRegistry } from "./room-model.js";
 import { registerSocketHandlers } from "./socket.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -24,9 +25,10 @@ export function createApplication({ config = createConfig(), logger = createLogg
   app.use(createNotFoundHandler());
   app.use(createHttpErrorHandler(logger));
 
-  registerSocketHandlers(io, logger);
+  const roomRegistry = new RoomRegistry();
+  registerSocketHandlers(io, logger, { roomRegistry });
 
-  return { app, server, io, config, logger };
+  return { app, server, io, config, logger, roomRegistry };
 }
 
 export function startServer() {

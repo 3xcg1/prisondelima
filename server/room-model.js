@@ -151,6 +151,10 @@ export class RoomRegistry {
     return this.#rooms.size;
   }
 
+  get maxRooms() {
+    return this.#maxRooms;
+  }
+
   add(room) {
     assertRoomRecord(room);
     if (this.#rooms.has(room.code)) {

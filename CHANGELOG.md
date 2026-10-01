@@ -12,7 +12,20 @@ All notable changes to this project are documented here.
 
 ### Status
 
-- M2-01 is implemented and verified. Room network flows and lobby behavior remain unimplemented.
+- M2-01 is implemented and verified. Room network flows were added incrementally in their later M2 tasks.
+
+## Milestone 2 — M2-02 room creation — 2026-10-01
+
+### Added
+
+- Added validated `room:create` and `room:created` Socket.IO events.
+- Added six-character cryptographically generated room codes with collision retries and server-assigned host identity.
+- Added safe errors for invalid display names, repeat room creation, capacity exhaustion, and room-code collisions.
+- Added integration coverage and manual server verification for room creation.
+
+### Status
+
+- M2-02 is implemented and verified. Room joining and lobby UI remain unimplemented.
 
 ## Milestone 1 — Application foundation — 2026-08-25
 
