@@ -88,3 +88,22 @@ export function validateRoomJoin(payload) {
 
   return { roomCode, displayName: normalizeDisplayName(payload.displayName) };
 }
+
+export function validateRoomSettingsUpdate(payload) {
+  if (!isPlainObject(payload)) {
+    throw new ValidationError("Payload must be an object.");
+  }
+  requireExactKeys(payload, ["visibility"]);
+  if (!["public", "private"].includes(payload.visibility)) {
+    throw new ValidationError("visibility must be public or private.", "INVALID_ROOM_SETTING");
+  }
+  return { visibility: payload.visibility };
+}
+
+export function validateRoomStartRequest(payload) {
+  if (!isPlainObject(payload)) {
+    throw new ValidationError("Payload must be an object.");
+  }
+  requireExactKeys(payload, []);
+  return {};
+}

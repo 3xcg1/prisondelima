@@ -40,6 +40,19 @@ All notable changes to this project are documented here.
 
 - M2-03 is implemented and verified. Remaining lobby, host controls, and UI tasks are unimplemented.
 
+## Milestone 2 — M2-04 host authorization — 2026-10-01
+
+### Added
+
+- Added socket-derived host authorization for room operations with stable `FORBIDDEN` errors.
+- Added host-only room visibility updates and protected start requests; non-host setting changes and start attempts cannot mutate room state.
+- Kept round/timer configuration and the ready-gated countdown for M2-11/M2-12.
+- Added automated and two-client manual verification.
+
+### Status
+
+- M2-04 is implemented and verified.
+
 ## Milestone 1 — Application foundation — 2026-08-25
 
 ### Added

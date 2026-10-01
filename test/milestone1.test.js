@@ -7,7 +7,14 @@ import { fileURLToPath } from "node:url";
 import { io } from "socket.io-client";
 import { createConfig } from "../server/config.js";
 import { RoomRegistry, createRoomRecord } from "../server/room-model.js";
-import { createRoomForSocket, generateUniqueRoomCode, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "../server/room-service.js";
+import {
+  createRoomForSocket,
+  generateUniqueRoomCode,
+  requestRoomStartForSocket,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  updateRoomVisibilityForSocket,
+} from "../server/room-service.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let port;
@@ -295,6 +302,68 @@ test("returns stable errors for malformed, nonexistent, and duplicate-name joins
   guestClient.socket.emit("room:join", { roomCode: room.code, displayName: "Eli" });
   const [{ room: joinedRoom }] = await validJoin;
   assert.equal(joinedRoom.players.length, 2);
+});
+
+test("room operations authorize the registered host before changing settings or requesting a start", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomRecord({
+    code: "AB12CD",
+    host: { playerId: "host-id", displayName: "Host", socketId: "host-socket" },
+  });
+  registry.add(room);
+  registry.addPlayer(room.code, {
+    playerId: "guest-id",
+    displayName: "Guest",
+    socketId: "guest-socket",
+    ready: false,
+    joinOrder: 1,
+  });
+
+  assert.equal(updateRoomVisibilityForSocket({
+    registry,
+    socketId: "host-socket",
+    visibility: "public",
+  }).settings.visibility, "public");
+  assert.throws(() => updateRoomVisibilityForSocket({
+    registry,
+    socketId: "guest-socket",
+    visibility: "private",
+  }), { code: "FORBIDDEN" });
+  assert.equal(room.settings.visibility, "public");
+
+  assert.throws(() => requestRoomStartForSocket({ registry, socketId: "guest-socket" }), { code: "FORBIDDEN" });
+  assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
+  assert.equal(room.state, "waiting");
+});
+
+test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await joinedEvent;
+
+  const updatedEvent = waitForEvent(hostClient.socket, "room:settings:updated");
+  hostClient.socket.emit("room:settings:update", { visibility: "public" });
+  const [{ room: updatedRoom }] = await updatedEvent;
+  assert.equal(updatedRoom.settings.visibility, "public");
+
+  const deniedSetting = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:settings:update", { visibility: "private" });
+  assert.equal((await deniedSetting)[0].error.code, "FORBIDDEN");
+
+  const deniedStart = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:start", {});
+  assert.equal((await deniedStart)[0].error.code, "FORBIDDEN");
+
+  const hostStart = waitForEvent(hostClient.socket, "app:error");
+  hostClient.socket.emit("room:start", {});
+  assert.equal((await hostStart)[0].error.code, "ROOM_NOT_READY");
+  assert.equal(updatedRoom.state, "waiting");
 });
 
 test("rejects invalid configuration", () => {

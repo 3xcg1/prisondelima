@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete; M2-01 through M2-03 are complete.** The server has a validated room creation and joining flow backed by an in-memory room registry. The server assigns room codes and player identities.
+**Milestone 1 is complete; M2-01 through M2-04 are complete.** The server has validated room creation/joining and enforces host-only visibility updates and start requests using server-side socket membership.
 
-Lobby synchronization/broadcasts, leaving, host controls, readiness, settings, the lobby UI, gameplay, profiles, AI, and production deployment are not implemented yet. They begin only in their planned tasks and after approval.
+Lobby synchronization/broadcasts, leaving, host migration, ready controls, round/timer settings, countdown, the lobby UI, gameplay, profiles, AI, and production deployment remain unimplemented. They begin only in their planned tasks and after approval.
 
 ## Requirements
 
@@ -55,12 +55,12 @@ Invalid values fail configuration validation safely during startup.
 
 ## Architecture
 
-- `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, the M2-01 room-state model, and M2-02 room creation.
+- `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, room state, create/join flows, and host authorization.
 - `public/` owns the browser connection-status UI and reconnect feedback. It does not own game or room state.
-- `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, and empty-room cleanup.
+- `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining, host authorization, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, and empty-room cleanup.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
-The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, and safe `app:error` responses. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
+The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:settings:update`, `room:settings:updated`, `room:start`, and safe `app:error` responses. Start requests remain blocked until readiness and countdown are implemented. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
 
 ## Verification
 
@@ -79,9 +79,10 @@ The suite starts a temporary local server and verifies:
 - Room-state invariants, capacity, ownership lookup, public serialization, and empty-room cleanup.
 - Collision-aware room creation, server-assigned host identity, and safe room-create errors.
 - Validated room lookup/join, duplicate-name rejection, and full-room rejection.
+- Host visibility update succeeds; non-host setting changes and start attempts return `FORBIDDEN`.
 
 Manual browser, reconnect, heartbeat, concurrent-connection, and smoke-performance results are recorded in [Milestone 1 Verification Record](docs/milestone-1-verification.md).
-M2-01 through M2-03 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
+M2-01 through M2-04 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
 
 ## Reconnect and heartbeat behavior
 

@@ -4,7 +4,7 @@ Verified on 2026-10-01.
 
 ## Automated checks
 
-`npm test` passed all 16 tests: the 4 Milestone 1 baseline integration tests, 6 M2-01 room-model tests, 4 M2-02 code-generation/service/socket tests, and 2 M2-03 lookup/join tests. The room-model tests cover initial state and limits, public serialization, allowed lifecycle states and transitions, capacity and host membership, registry bounds and socket ownership, and empty-room cleanup.
+`npm test` passed all 18 tests: the 4 Milestone 1 baseline integration tests, 6 M2-01 room-model tests, 4 M2-02 code-generation/service/socket tests, 2 M2-03 lookup/join tests, and 2 M2-04 host authorization tests. The room-model tests cover initial state and limits, public serialization, allowed lifecycle states and transitions, capacity and host membership, registry bounds and socket ownership, and empty-room cleanup.
 
 ## Manual room-model smoke check
 
@@ -28,3 +28,7 @@ For the manual server check, started the app with `npm start`, then connected a 
 ## M2-03 two-client manual check
 
 Started the app with `npm start` and connected two independent Socket.IO clients, representing two browser tabs. Client 1 created a room; client 2 joined with the generated code in lowercase. Client 2 received a two-player public snapshot with the original host marker, both connected flags, and the expected player order. Result: passed. The development server was then stopped.
+
+## M2-04 two-client host authorization check
+
+Started the app with `npm start`, created a room from client 1, and joined from client 2. Client 1 changed visibility to `public` and received `room:settings:updated`. Client 2's valid visibility update and `room:start` attempt both returned `FORBIDDEN`. Client 1's start attempt returned `ROOM_NOT_READY` because readiness/countdown behavior is not implemented yet. Result: passed. Both clients were disconnected and the development server was stopped.

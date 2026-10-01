@@ -89,6 +89,35 @@ export function joinRoomForSocket({ registry, socketId, roomCode, displayName, c
   });
 }
 
+/** Resolve the authoritative member for this socket and require host ownership. */
+export function requireRoomHost(registry, socketId) {
+  const room = registry.getForSocket(socketId);
+  const member = room?.players.find((player) => player.socketId === socketId);
+  if (!room || !member || member.playerId !== room.hostPlayerId) {
+    throw new ValidationError("Only the room host can perform this operation.", "FORBIDDEN");
+  }
+  return room;
+}
+
+export function updateRoomVisibilityForSocket({ registry, socketId, visibility }) {
+  const room = requireRoomHost(registry, socketId);
+  if (room.state !== ROOM_STATE.WAITING) {
+    throw new ValidationError("Room settings can only be changed while waiting.", "ROOM_NOT_EDITABLE");
+  }
+  room.settings.visibility = visibility;
+  return room;
+}
+
+/** M2-04 protects the start operation; readiness/countdown behavior is completed later. */
+export function requestRoomStartForSocket({ registry, socketId }) {
+  const room = requireRoomHost(registry, socketId);
+  if (room.state !== ROOM_STATE.WAITING || room.players.length !== ROOM_LIMITS.MAX_PLAYERS ||
+      !room.players.every((player) => player.ready)) {
+    throw new ValidationError("Both players must be ready before the match can start.", "ROOM_NOT_READY");
+  }
+  throw new ValidationError("The match start countdown is not implemented yet.", "COUNTDOWN_NOT_AVAILABLE");
+}
+
 export function isValidRoomCode(roomCode) {
   return typeof roomCode === "string" && ROOM_CODE_PATTERN.test(roomCode);
 }
