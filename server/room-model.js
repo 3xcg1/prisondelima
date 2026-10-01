@@ -1,0 +1,195 @@
+/** Server-owned lobby room state. Network handlers must never accept this object from clients. */
+export const ROOM_STATE = Object.freeze({
+  WAITING: "waiting",
+  COUNTDOWN: "countdown",
+  IN_MATCH: "in_match",
+});
+
+export const ROOM_LIMITS = Object.freeze({
+  MAX_PLAYERS: 2,
+  MAX_ACTIVE_ROOMS: 1_000,
+});
+
+const ROOM_STATES = new Set(Object.values(ROOM_STATE));
+const ROOM_TRANSITIONS = new Map([
+  [ROOM_STATE.WAITING, new Set([ROOM_STATE.COUNTDOWN])],
+  [ROOM_STATE.COUNTDOWN, new Set([ROOM_STATE.WAITING, ROOM_STATE.IN_MATCH])],
+  [ROOM_STATE.IN_MATCH, new Set()],
+]);
+
+/**
+ * Build the initial internal room record from server-assigned room and host data.
+ * Code generation and client-facing room creation belong to M2-02.
+ */
+export function createRoomRecord({ code, host, createdAt = Date.now() }) {
+  if (typeof code !== "string" || code.trim().length === 0) {
+    throw new TypeError("Room code must be a non-empty string.");
+  }
+  if (!host || typeof host.playerId !== "string" || !host.playerId ||
+      typeof host.displayName !== "string" || !host.displayName.trim() ||
+      typeof host.socketId !== "string" || !host.socketId) {
+    throw new TypeError("Room host must have a server player ID, display name, and socket ID.");
+  }
+  if (!Number.isFinite(createdAt) || createdAt < 0) {
+    throw new TypeError("Room creation time must be a non-negative timestamp.");
+  }
+
+  const normalizedCode = code.trim().toUpperCase();
+  const player = {
+    playerId: host.playerId,
+    displayName: host.displayName.trim(),
+    socketId: host.socketId,
+    ready: false,
+    joinOrder: 0,
+  };
+
+  return {
+    code: normalizedCode,
+    state: ROOM_STATE.WAITING,
+    hostPlayerId: player.playerId,
+    players: [player],
+    settings: { rounds: 5, turnTimerSeconds: null, visibility: "private" },
+    createdAt,
+  };
+}
+
+/** Return a JSON-safe projection that contains no transport or internal fields. */
+export function serializePublicRoom(room) {
+  assertRoomRecord(room);
+  return {
+    code: room.code,
+    state: room.state,
+    hostPlayerId: room.hostPlayerId,
+    settings: { ...room.settings },
+    players: [...room.players]
+      .sort((left, right) => left.joinOrder - right.joinOrder)
+      .map((player) => ({
+        playerId: player.playerId,
+        displayName: player.displayName,
+        isHost: player.playerId === room.hostPlayerId,
+        ready: player.ready,
+        connected: typeof player.socketId === "string" && player.socketId.length > 0,
+      })),
+  };
+}
+
+/**
+ * Validate a room at the ownership boundary before it enters the in-memory registry.
+ * Internal room records remain mutable to trusted server-side services only.
+ */
+export function assertRoomRecord(room) {
+  if (!room || typeof room !== "object" || typeof room.code !== "string" || !room.code) {
+    throw new TypeError("Room record must have a code.");
+  }
+  if (room.code !== room.code.trim().toUpperCase()) {
+    throw new TypeError("Room code must be normalized to uppercase.");
+  }
+  if (!ROOM_STATES.has(room.state)) {
+    throw new TypeError("Room record has an unsupported state.");
+  }
+  if (!Array.isArray(room.players) || room.players.length === 0 ||
+      room.players.length > ROOM_LIMITS.MAX_PLAYERS) {
+    throw new TypeError(`Room must contain between 1 and ${ROOM_LIMITS.MAX_PLAYERS} players.`);
+  }
+  const playerIds = new Set();
+  const joinOrders = new Set();
+  for (const player of room.players) {
+    if (!player || typeof player.playerId !== "string" || !player.playerId ||
+        typeof player.displayName !== "string" || !player.displayName.trim() || player.displayName !== player.displayName.trim() ||
+        !(player.socketId === null || (typeof player.socketId === "string" && player.socketId.length > 0)) ||
+        typeof player.ready !== "boolean" || !Number.isInteger(player.joinOrder) || player.joinOrder < 0) {
+      throw new TypeError("Room contains an invalid player record.");
+    }
+    if (playerIds.has(player.playerId) || joinOrders.has(player.joinOrder)) {
+      throw new TypeError("Room player IDs and join order values must be unique.");
+    }
+    playerIds.add(player.playerId);
+    joinOrders.add(player.joinOrder);
+  }
+  if (!room.players.some((player) => player.playerId === room.hostPlayerId)) {
+    throw new TypeError("Room host must be a member of the room.");
+  }
+  if (!room.settings || typeof room.settings !== "object" ||
+      !Number.isFinite(room.settings.rounds) ||
+      !(room.settings.turnTimerSeconds === null || Number.isFinite(room.settings.turnTimerSeconds)) ||
+      !["public", "private"].includes(room.settings.visibility)) {
+    throw new TypeError("Room settings are incomplete or invalid.");
+  }
+  if (!Number.isFinite(room.createdAt) || room.createdAt < 0) {
+    throw new TypeError("Room creation time must be a non-negative timestamp.");
+  }
+  return room;
+}
+
+/** Apply one legal lifecycle transition; business preconditions belong to the caller. */
+export function transitionRoomState(room, nextState) {
+  assertRoomRecord(room);
+  if (!ROOM_STATES.has(nextState) || !ROOM_TRANSITIONS.get(room.state).has(nextState)) {
+    throw new Error(`Room cannot transition from ${room.state} to ${nextState}.`);
+  }
+  room.state = nextState;
+  return room;
+}
+
+/**
+ * Process-local registry for trusted server services. It does not create room codes,
+ * join players, or handle network events; those are implemented by later M2 tasks.
+ */
+export class RoomRegistry {
+  #rooms = new Map();
+  #roomBySocketId = new Map();
+  #maxRooms;
+
+  constructor({ maxRooms = ROOM_LIMITS.MAX_ACTIVE_ROOMS } = {}) {
+    if (!Number.isInteger(maxRooms) || maxRooms < 1 || maxRooms > ROOM_LIMITS.MAX_ACTIVE_ROOMS) {
+      throw new RangeError(`maxRooms must be between 1 and ${ROOM_LIMITS.MAX_ACTIVE_ROOMS}.`);
+    }
+    this.#maxRooms = maxRooms;
+  }
+
+  get size() {
+    return this.#rooms.size;
+  }
+
+  add(room) {
+    assertRoomRecord(room);
+    if (this.#rooms.has(room.code)) {
+      throw new Error("Room code is already registered.");
+    }
+    if (this.#rooms.size >= this.#maxRooms) {
+      throw new Error("Active room limit reached.");
+    }
+
+    const socketIds = room.players
+      .map((player) => player.socketId)
+      .filter((socketId) => typeof socketId === "string" && socketId.length > 0);
+    if (new Set(socketIds).size !== socketIds.length || socketIds.some((id) => this.#roomBySocketId.has(id))) {
+      throw new Error("A socket can belong to only one registered room.");
+    }
+
+    this.#rooms.set(room.code, room);
+    for (const socketId of socketIds) this.#roomBySocketId.set(socketId, room.code);
+    return room;
+  }
+
+  getByCode(code) {
+    return this.#rooms.get(typeof code === "string" ? code.trim().toUpperCase() : "");
+  }
+
+  getForSocket(socketId) {
+    const code = this.#roomBySocketId.get(socketId);
+    return code ? this.#rooms.get(code) : undefined;
+  }
+
+  /** Delete a room only after its last player has been removed by the owning service. */
+  removeEmpty(code) {
+    const room = this.getByCode(code);
+    if (!room || room.players.length !== 0) return false;
+
+    this.#rooms.delete(room.code);
+    for (const [socketId, roomCode] of this.#roomBySocketId) {
+      if (roomCode === room.code) this.#roomBySocketId.delete(socketId);
+    }
+    return true;
+  }
+}

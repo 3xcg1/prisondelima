@@ -4,9 +4,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 17% (Milestone 1 is complete; later milestones are unstarted).
-- **Current blockers:** No Milestone 1 blockers remain. Milestone 2 requires explicit approval before work begins.
-- **Recommended next task:** Await approval to begin **M2-01: define room state, lifecycle, limits, and server ownership**.
+- **Estimated project completion:** 18% (Milestone 1 is complete; M2-01 is implemented; remaining work is unstarted).
+- **Current blockers:** No current blockers. The M2-01 room model is server-side infrastructure only; room network flows remain unimplemented.
+- **Recommended next task:** **M2-02: add validated room-code generation and room creation.**
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -31,11 +31,11 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
 - [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
-## Milestone 2 — Lobby and match setup (0% complete)
+## Milestone 2 — Lobby and match setup (7% complete)
 
 ### Rooms and permissions
 
-- [ ] **M2-01: Define room state, lifecycle, limits, and server ownership.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M1-08b, M1-11. Definition of Done: an in-memory room model specifies states, capacity, ownership, cleanup, and serialisable public state.
+- [x] **M2-01: Define room state, lifecycle, limits, and server ownership.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M1-08b, M1-11. Definition of Done: an in-memory room model specifies states, capacity, ownership, cleanup, and serialisable public state. Implemented in `server/room-model.js`; documented in `docs/milestone-1-architecture.md`.
 - [ ] **M2-02: Add validated room-code generation and room creation.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01. Definition of Done: a client creates one room, receives a collision-resistant code, and becomes host only through server authority.
 - [ ] **M2-03: Add validated room lookup and joining.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01, M2-02. Definition of Done: valid joins succeed; nonexistent, full, malformed, and duplicate joins receive stable errors.
 - [ ] **M2-04: Enforce room permissions for host-only operations.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01 through M2-03. Definition of Done: server rejects non-host setting changes and start attempts; permission tests pass.

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — Lobby and match setup — M2-01 — 2026-10-01
+
+### Added
+
+- Added the server-owned in-memory room record and bounded registry, including lifecycle states and transition guard, two-player capacity, active-room limit, socket membership lookup, and empty-room cleanup.
+- Added a JSON-serialisable public-state projection that excludes socket IDs, reconnect credentials, and internal timestamps.
+- Added automated coverage for room invariants, ownership, capacity, serialization, indexing, and cleanup.
+
+### Status
+
+- M2-01 is implemented and verified. Room network flows and lobby behavior remain unimplemented.
+
 ## Milestone 1 — Application foundation — 2026-08-25
 
 ### Added

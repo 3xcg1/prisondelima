@@ -10,6 +10,7 @@ prison_dilemma/
 │   ├── config.js
 │   ├── errors.js
 │   ├── logger.js
+│   ├── room-model.js
 │   ├── server.js
 │   ├── socket.js
 │   └── validation.js
@@ -20,12 +21,15 @@ prison_dilemma/
 │       ├── main.js
 │       ├── network.js
 │       └── ui.js
-├── test/milestone1.test.js
+├── test/
+│   ├── milestone1.test.js
+│   └── milestone2-room-model.test.js
 ├── docs/
 │   ├── git-workflow.md
 │   ├── legacy-prototypes.md
 │   ├── milestone-1-architecture.md
-│   └── milestone-1-verification.md
+│   ├── milestone-1-verification.md
+│   └── milestone-2-room-model-verification.md
 ├── .env.example
 ├── CHANGELOG.md
 ├── package.json
@@ -64,11 +68,12 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Path | Responsibility |
 | --- | --- |
 | `server/server.js` | Application composition and lifecycle: Express static serving, HTTP error middleware, Socket.IO construction, validated heartbeat settings, and startup/listen logging. |
-| `server/socket.js` | Registers current connection lifecycle events and logs connection, acknowledgement, disconnect, and heartbeat-timeout signals. |
+| `server/socket.js` | Registers current connection lifecycle events and logs connection, acknowledgement, disconnect, and heartbeat-timeout signals. Room events are not wired yet. |
 | `server/config.js` | Sole owner of environment parsing and validation for `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`, `SOCKET_PING_INTERVAL_MS`, and `SOCKET_PING_TIMEOUT_MS`. |
 | `server/validation.js` | Shared wrapper for client-originated Socket.IO events and the current `connection:ack` payload validator. |
 | `server/errors.js` | Shared application/validation/configuration errors, safe client error representation, HTTP 404 handler, and HTTP error middleware. |
 | `server/logger.js` | JSON structured-log factory and severity methods. |
+| `server/room-model.js` | M2-01 in-memory room record, bounded registry, socket membership index, legal lifecycle transition guard, empty-room cleanup primitive, and serialisable public-state projection. It does not register network events or generate room codes. |
 
 ### Current Socket.IO contract
 
@@ -113,5 +118,26 @@ The root-level prototypes are preserved source files, not runtime dependencies o
 | M4 — Profiles | SQLite schema/migrations, profile identity, avatars, persisted history, statistics, behaviour analysis, and achievements. Likely owners: future database, statistics, and achievements modules. |
 | M5 — AI | Strategy interface, individual AI strategies, AI match modes, and AI-statistics integration. Likely owner: future `ai` module. |
 | M6 — Product and deployment | Responsive/UI polish, themes, sound, accessibility, production performance/security review, and Render deployment configuration. |
+
+## Milestone 2 room model (M2-01 implemented)
+
+Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed by normalized room code and a second index from active socket ID to room code. Trusted server services own room mutation; socket handlers will validate requests and call those services rather than accepting client room objects.
+
+`createRoomRecord` creates the initial internal record from server-assigned code and host data. An internal room contains:
+
+- `code`: unique uppercase room code.
+- `state`: `waiting`, `countdown`, or `in_match`; deleting the room is its closed state.
+- `hostPlayerId`: server-assigned ID of the current host.
+- `players`: at most two records with `playerId`, normalized display name, `socketId`, `ready`, and monotonically increasing `joinOrder`.
+- `settings`: round count and turn-timer choice, with defaults selected by the room service.
+- `createdAt`: server timestamp used for diagnostics and lifecycle decisions.
+
+The two-player capacity follows the game's pairwise Prisoner's Dilemma format. The service will cap active rooms at 1,000 per process to bound memory use. Empty rooms are deleted immediately. A process restart clears all rooms; persistence and cross-process room sharing are outside Milestone 2. The active socket index prevents a live socket from occupying multiple rooms. A later reconnect design may rebind a member to a new socket, but transport socket IDs are never treated as durable player identity.
+
+`transitionRoomState` permits `waiting -> countdown`, `countdown -> waiting` when a start is cancelled, and `countdown -> in_match`; terminal `in_match` rooms do not transition further. Eligibility checks before a transition (for example, all players being ready) remain the owning service's responsibility. `serializePublicRoom` returns a fresh, JSON-serialisable projection containing the code, state, public settings, host player ID, and ordered player records (`playerId`, display name, host flag, ready flag, connected flag). It excludes raw socket IDs, reconnect credentials, and internal timestamps. Clients may display this projection but cannot submit it back as authoritative state. `assertRoomRecord` checks allowed states, membership/host consistency, settings shape, capacity, and timestamp before registration or projection.
+
+Room mutation rules: a room starts in `waiting`; only the host may change settings or request a start; transition to `countdown` requires exactly two connected, ready players; gameplay owns the later `in_match` transition. A player leaving in `waiting` or `countdown` causes host migration to the remaining player by lowest `joinOrder`; an empty room is removed. Disconnect handling and reconnect grace policy are implemented in M2-13. M2-06 must apply the same deterministic host succession rule for explicit leave and disconnect. A member leaving during `in_match` is handled by gameplay policy in Milestone 3.
+
+The room model is not connected to Socket.IO and does not expose room creation/join behavior. Those remain M2-02 onward. Reconnect rebinding and updating the socket index after transport loss remain M2-13 responsibilities.
 
 Creating placeholders for these modules now would be premature. They should be introduced with their milestone, test coverage, and documented event/state contracts.

@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete.** The project has a tested Express and Socket.IO foundation with static frontend serving, structured logging, safe HTTP/socket errors, validated socket payloads, reconnect feedback, and heartbeat/liveness handling.
+**Milestone 1 is complete; M2-01 is complete.** Alongside the tested Express and Socket.IO foundation, the server now has an in-memory room model and bounded registry with safe public-state serialization. The model is not connected to Socket.IO yet.
 
-Lobby, rooms, match setup, gameplay, profiles, AI, and production deployment are not implemented yet. They begin only in their planned milestones and after approval.
+Room creation/joining, lobby events and UI, match setup, gameplay, profiles, AI, and production deployment are not implemented yet. They begin only in their planned tasks and after approval.
 
 ## Requirements
 
@@ -55,9 +55,9 @@ Invalid values fail configuration validation safely during startup.
 
 ## Architecture
 
-- `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, and structured logging.
+- `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, and the M2-01 room-state model.
 - `public/` owns the browser connection-status UI and reconnect feedback. It does not own game or room state.
-- `test/milestone1.test.js` covers static serving, safe 404 behavior, Socket.IO handshake, invalid event handling, and invalid configuration.
+- `test/milestone1.test.js` covers static serving, safe 404 behavior, Socket.IO handshake, invalid event handling, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, and empty-room cleanup.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
 The current Socket.IO contract is limited to `connection:ready`, `connection:ack`, `connection:acknowledged`, and safe `app:error` responses. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
@@ -76,8 +76,10 @@ The suite starts a temporary local server and verifies:
 - Socket.IO connection and acknowledgement lifecycle.
 - Safe rejection of invalid Socket.IO payloads.
 - Rejection of invalid configuration.
+- Room-state invariants, capacity, ownership lookup, public serialization, and empty-room cleanup.
 
 Manual browser, reconnect, heartbeat, concurrent-connection, and smoke-performance results are recorded in [Milestone 1 Verification Record](docs/milestone-1-verification.md).
+M2-01 room-model checks are recorded in [Milestone 2 Room Model Verification](docs/milestone-2-room-model-verification.md).
 
 ## Reconnect and heartbeat behavior
 
@@ -99,4 +101,5 @@ Use the documented branch, checkpoint, review, and verification rules in [Git Wo
 - [Engineering roadmap](TODO.md)
 - [Milestone 1 architecture](docs/milestone-1-architecture.md)
 - [Milestone 1 verification](docs/milestone-1-verification.md)
+- [Milestone 2 room-model verification](docs/milestone-2-room-model-verification.md)
 - [Changelog](CHANGELOG.md)
