@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
-import { createRoomRecord } from "./room-model.js";
+import { ROOM_LIMITS, ROOM_STATE, createRoomRecord } from "./room-model.js";
 
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_ATTEMPTS = 5;
+const ROOM_CODE_PATTERN = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
 
 /** Generate a human-readable code without ambiguous characters, retrying collisions. */
 export function generateUniqueRoomCode(registry, {
@@ -54,4 +55,40 @@ export function createRoomForSocket({
   });
   registry.add(room);
   return room;
+}
+
+/** Resolve a room code and atomically add a validated player to an open room. */
+export function joinRoomForSocket({ registry, socketId, roomCode, displayName, createId = randomUUID }) {
+  if (registry.getForSocket(socketId)) {
+    throw new ValidationError("This connection already belongs to a room.", "ALREADY_IN_ROOM");
+  }
+
+  const room = registry.getByCode(roomCode);
+  if (!room) {
+    throw new ValidationError("No room was found for that code.", "ROOM_NOT_FOUND");
+  }
+  if (room.state !== ROOM_STATE.WAITING) {
+    throw new ValidationError("This room is no longer accepting players.", "ROOM_NOT_JOINABLE");
+  }
+  if (room.players.length >= ROOM_LIMITS.MAX_PLAYERS) {
+    throw new ValidationError("This room is full.", "ROOM_FULL");
+  }
+
+  const normalizedName = displayName.toLowerCase();
+  if (room.players.some((player) => player.displayName.toLowerCase() === normalizedName)) {
+    throw new ValidationError("That display name is already in use in this room.", "DUPLICATE_PLAYER_NAME");
+  }
+
+  const joinOrder = Math.max(...room.players.map((player) => player.joinOrder)) + 1;
+  return registry.addPlayer(room.code, {
+    playerId: createId(),
+    displayName,
+    socketId,
+    ready: false,
+    joinOrder,
+  });
+}
+
+export function isValidRoomCode(roomCode) {
+  return typeof roomCode === "string" && ROOM_CODE_PATTERN.test(roomCode);
 }

@@ -69,13 +69,13 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Path | Responsibility |
 | --- | --- |
 | `server/server.js` | Application composition and lifecycle: Express static serving, HTTP error middleware, Socket.IO construction, validated heartbeat settings, process-local room registry, and startup/listen logging. |
-| `server/socket.js` | Registers connection lifecycle and validated `room:create` events; logs connection, acknowledgement, room creation, disconnect, and heartbeat-timeout signals. |
+| `server/socket.js` | Registers connection lifecycle and validated `room:create` / `room:join` events; logs connection, acknowledgement, room membership, disconnect, and heartbeat-timeout signals. |
 | `server/config.js` | Sole owner of environment parsing and validation for `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`, `SOCKET_PING_INTERVAL_MS`, and `SOCKET_PING_TIMEOUT_MS`. |
 | `server/validation.js` | Shared wrapper for client-originated Socket.IO events and the current `connection:ack` payload validator. |
 | `server/errors.js` | Shared application/validation/configuration errors, safe client error representation, HTTP 404 handler, and HTTP error middleware. |
 | `server/logger.js` | JSON structured-log factory and severity methods. |
-| `server/room-model.js` | M2-01 in-memory room record, bounded registry, socket membership index, legal lifecycle transition guard, empty-room cleanup primitive, and serialisable public-state projection. It does not register network events or generate room codes. |
-| `server/room-service.js` | Generates unique room codes with Node crypto and creates/ registers a room with server-assigned host identity. |
+| `server/room-model.js` | M2-01 in-memory room record, bounded registry, socket membership index, legal lifecycle transition guard, player-add and empty-room cleanup primitives, and serialisable public-state projection. It does not register network events or generate room codes. |
+| `server/room-service.js` | Generates unique room codes with Node crypto, creates/ registers server-owned rooms, validates room-code lookup results, and adds a player to an open room. |
 
 ### Current Socket.IO contract
 
@@ -88,6 +88,9 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Client → server | `room:create` | Exact `{ displayName }`; trimmed name must contain 1–24 characters and no control characters. A socket already in a room cannot create another. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
 | Server → client | `room:created` | `{ room }` with the public serialized room state, including server-assigned room code and host player ID. | `server/socket.js` + `server/room-model.js` |
 | Server → client | `app:error` for `room:create` | Stable codes include `INVALID_PAYLOAD`, `INVALID_DISPLAY_NAME`, `ALREADY_IN_ROOM`, `ROOM_CAPACITY_REACHED`, and `ROOM_CODE_UNAVAILABLE`. | `server/validation.js` + `server/room-service.js` |
+| Client → server | `room:join` | Exact `{ roomCode, displayName }`; code is trimmed/uppercased and validated against the generated format; name follows the create rules. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
+| Server → client | `room:joined` | `{ room }` public room snapshot after the server adds the player and indexes the socket. Only the joining client receives it in M2-03; roster broadcasts are M2-09. | `server/socket.js` + `server/room-model.js` |
+| Server → client | `app:error` for `room:join` | Stable codes include `INVALID_PAYLOAD`, `INVALID_ROOM_CODE`, `INVALID_DISPLAY_NAME`, `ALREADY_IN_ROOM`, `ROOM_NOT_FOUND`, `ROOM_NOT_JOINABLE`, `ROOM_FULL`, and `DUPLICATE_PLAYER_NAME`. | `server/validation.js` + `server/room-service.js` |
 
 Socket.IO configuration applies the validated ping interval and ping timeout. A `ping timeout` is logged as `socket.liveness_timeout`, then as a normal disconnect. The server makes no room or session recovery decision at this stage.
 
@@ -101,7 +104,9 @@ Socket.IO configuration applies the validated ping interval and ping timeout. A 
 
 ## Test structure (`test/`)
 
-`test/milestone1.test.js` uses the Node built-in test runner and the installed `socket.io-client`. It starts the existing server on a temporary loopback port and covers:
+`test/milestone1.test.js` uses the Node built-in test runner and the installed `socket.io-client`. It starts the existing server on a temporary loopback port and covers M1 transport behavior plus M2 room creation/joining, including invalid and full-room cases. `test/milestone2-room-model.test.js` covers internal room state and registry invariants.
+
+The integration suite covers:
 
 - Static frontend delivery and the safe HTTP 404 response.
 - Successful `connection:ready` / `connection:ack` lifecycle.

@@ -27,6 +27,19 @@ All notable changes to this project are documented here.
 
 - M2-02 is implemented and verified. Room joining and lobby UI remain unimplemented.
 
+## Milestone 2 — M2-03 room joining — 2026-10-01
+
+### Added
+
+- Added validated `room:join` lookup and server-owned player membership with socket indexing.
+- Added stable rejections for malformed and missing codes, rooms that are not joinable, full rooms, duplicate names, and sockets already in a room.
+- Added `room:joined` with the joining client's public room snapshot. Existing-member broadcasts remain M2-09.
+- Added two-client automated and manual verification.
+
+### Status
+
+- M2-03 is implemented and verified. Remaining lobby, host controls, and UI tasks are unimplemented.
+
 ## Milestone 1 — Application foundation — 2026-08-25
 
 ### Added

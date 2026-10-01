@@ -1,10 +1,11 @@
 import { ValidationError } from "./errors.js";
 import { RoomRegistry, serializePublicRoom } from "./room-model.js";
-import { createRoomForSocket } from "./room-service.js";
+import { createRoomForSocket, joinRoomForSocket } from "./room-service.js";
 import {
   registerValidatedHandler,
   validateConnectionAcknowledgement,
   validateRoomCreate,
+  validateRoomJoin,
 } from "./validation.js";
 
 /** Register current connection events and M2 room creation; other room/game events remain future work. */
@@ -43,6 +44,26 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           activeRoomCount: roomRegistry.size,
         });
         socket.emit("room:created", { room: serializePublicRoom(room) });
+      },
+      logger,
+    );
+
+    registerValidatedHandler(
+      socket,
+      "room:join",
+      validateRoomJoin,
+      ({ roomCode, displayName }) => {
+        const room = joinRoomForSocket({
+          registry: roomRegistry,
+          socketId: socket.id,
+          roomCode,
+          displayName,
+        });
+        logger.info("room.player_joined", {
+          roomCode: room.code,
+          playerCount: room.players.length,
+        });
+        socket.emit("room:joined", { room: serializePublicRoom(room) });
       },
       logger,
     );

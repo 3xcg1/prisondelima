@@ -4,7 +4,7 @@ Verified on 2026-10-01.
 
 ## Automated checks
 
-`npm test` passed all 14 tests: the 4 Milestone 1 baseline integration tests, 6 M2-01 room-model tests, and 4 M2-02 code-generation/service/socket tests. The room-model tests cover initial state and limits, public serialization, allowed lifecycle states and transitions, capacity and host membership, registry bounds and socket ownership, and empty-room cleanup.
+`npm test` passed all 16 tests: the 4 Milestone 1 baseline integration tests, 6 M2-01 room-model tests, 4 M2-02 code-generation/service/socket tests, and 2 M2-03 lookup/join tests. The room-model tests cover initial state and limits, public serialization, allowed lifecycle states and transitions, capacity and host membership, registry bounds and socket ownership, and empty-room cleanup.
 
 ## Manual room-model smoke check
 
@@ -24,3 +24,7 @@ The M2-02 tests cover room-code collision retries and exhaustion, active-room ca
 For the manual server check, started the app with `npm start`, then connected a Socket.IO client to `http://127.0.0.1:3000`. The client received HTTP 200 from `/`, created a room through `room:create`, verified the six-character code and host flag, confirmed the room payload omitted `socketId`, and confirmed a second create returned `ALREADY_IN_ROOM`. Result: passed. The development server was then stopped.
 
 `npm run build` was attempted per the project workflow; this project has no build script.
+
+## M2-03 two-client manual check
+
+Started the app with `npm start` and connected two independent Socket.IO clients, representing two browser tabs. Client 1 created a room; client 2 joined with the generated code in lowercase. Client 2 received a two-player public snapshot with the original host marker, both connected flags, and the expected player order. Result: passed. The development server was then stopped.

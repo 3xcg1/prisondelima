@@ -132,8 +132,8 @@ export function transitionRoomState(room, nextState) {
 }
 
 /**
- * Process-local registry for trusted server services. It does not create room codes,
- * join players, or handle network events; those are implemented by later M2 tasks.
+ * Process-local registry for trusted server services. It does not generate room codes
+ * or handle network events; Socket.IO handlers delegate to services around this model.
  */
 export class RoomRegistry {
   #rooms = new Map();
@@ -183,6 +183,20 @@ export class RoomRegistry {
   getForSocket(socketId) {
     const code = this.#roomBySocketId.get(socketId);
     return code ? this.#rooms.get(code) : undefined;
+  }
+
+  addPlayer(code, player) {
+    const room = this.getByCode(code);
+    if (!room) throw new Error("Room is not registered.");
+    if (room.players.length >= ROOM_LIMITS.MAX_PLAYERS) throw new Error("Room is full.");
+    if (typeof player?.socketId !== "string" || this.#roomBySocketId.has(player.socketId)) {
+      throw new Error("A socket can belong to only one registered room.");
+    }
+
+    assertRoomRecord({ ...room, players: [...room.players, player] });
+    room.players.push(player);
+    this.#roomBySocketId.set(player.socketId, room.code);
+    return room;
   }
 
   /** Delete a room only after its last player has been removed by the owning service. */

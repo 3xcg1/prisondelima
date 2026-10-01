@@ -82,6 +82,19 @@ function waitForEvent(socket, eventName) {
   });
 }
 
+async function connectTestSocket(t) {
+  const socket = io(`http://127.0.0.1:${port}`, {
+    autoConnect: false,
+    reconnection: false,
+    transports: ["websocket"],
+  });
+  t.after(() => socket.close());
+  const ready = waitForEvent(socket, "connection:ready");
+  socket.connect();
+  const [{ socketId }] = await ready;
+  return { socket, socketId };
+}
+
 before(async () => {
   port = await getAvailablePort();
   serverProcess = await startTestServer(port);
@@ -226,6 +239,62 @@ test("rejects invalid room-create display names", async (t) => {
     socket.emit("room:create", { displayName });
     assert.equal((await invalidName)[0].error.code, "INVALID_DISPLAY_NAME");
   }
+});
+
+test("looks up a room and joins from a second client while rejecting a third client as full", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const joiningClient = await connectTestSocket(t);
+  const thirdClient = await connectTestSocket(t);
+
+  const created = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await created;
+
+  const joined = waitForEvent(joiningClient.socket, "room:joined");
+  joiningClient.socket.emit("room:join", {
+    roomCode: createdRoom.code.toLowerCase(),
+    displayName: "Guest",
+  });
+  const [{ room: joinedRoom }] = await joined;
+
+  assert.equal(joinedRoom.code, createdRoom.code);
+  assert.deepEqual(joinedRoom.players.map(({ displayName }) => displayName), ["Host", "Guest"]);
+  assert.equal(joinedRoom.players[0].isHost, true);
+  assert.equal(joinedRoom.players[1].isHost, false);
+  assert.equal(joinedRoom.players[1].connected, true);
+
+  const alreadyJoined = waitForEvent(joiningClient.socket, "app:error");
+  joiningClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest Again" });
+  assert.equal((await alreadyJoined)[0].error.code, "ALREADY_IN_ROOM");
+
+  const full = waitForEvent(thirdClient.socket, "app:error");
+  thirdClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Third" });
+  assert.equal((await full)[0].error.code, "ROOM_FULL");
+});
+
+test("returns stable errors for malformed, nonexistent, and duplicate-name joins", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const malformed = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:join", { roomCode: "bad", displayName: "Guest" });
+  assert.equal((await malformed)[0].error.code, "INVALID_ROOM_CODE");
+
+  const missing = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:join", { roomCode: "222222", displayName: "Guest" });
+  assert.equal((await missing)[0].error.code, "ROOM_NOT_FOUND");
+
+  const created = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Dana" });
+  const [{ room }] = await created;
+
+  const duplicateName = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:join", { roomCode: room.code, displayName: "  dAnA " });
+  assert.equal((await duplicateName)[0].error.code, "DUPLICATE_PLAYER_NAME");
+
+  const validJoin = waitForEvent(guestClient.socket, "room:joined");
+  guestClient.socket.emit("room:join", { roomCode: room.code, displayName: "Eli" });
+  const [{ room: joinedRoom }] = await validJoin;
+  assert.equal(joinedRoom.players.length, 2);
 });
 
 test("rejects invalid configuration", () => {
