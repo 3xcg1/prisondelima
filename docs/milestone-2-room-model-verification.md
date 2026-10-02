@@ -40,3 +40,7 @@ Started the app with `npm start`, connected two independent Socket.IO clients, a
 ## M2-06 two-client host migration check
 
 Started the app with `npm start` and connected two independent Socket.IO clients. Client 1 created a room, client 2 joined, and client 1 explicitly left. Client 2 received `room:updated` showing itself as host and successfully changed room visibility, confirming the migrated host permission. Client 1 received `room:left` with `closed: false`. Result: passed. Unexpected disconnect and reconnect recovery remain M2-13.
+
+## M2-07 lobby navigation check
+
+Automated static-page checks verify `/` links to `/lobby.html`, `/lobby.html` serves successfully, the lobby exposes Create Room and Join Room section links, and the page has a return-to-home link. A browser binary is unavailable in the current environment, so the requested visual browser check could not be performed here.

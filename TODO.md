@@ -4,9 +4,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 24% (Milestone 1 is complete; M2-01 through M2-06 are implemented; later tasks remain).
-- **Current blockers:** No implementation blockers for completed tasks. Readiness/countdown and remaining lobby flows are unimplemented.
-- **Recommended next task:** **M2-07: create the lobby page and navigation entry points.**
+- **Estimated project completion:** 25% (Milestone 1 is complete; M2-01 through M2-07 are implemented; later tasks remain).
+- **Current blockers:** No implementation blockers for completed tasks. Create/join forms, readiness/countdown, and remaining lobby flows are unimplemented.
+- **Recommended next task:** **M2-08: build create/join forms with client-side feedback.**
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -31,7 +31,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
 - [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
-## Milestone 2 — Lobby and match setup (40% complete)
+## Milestone 2 — Lobby and match setup (47% complete)
 
 ### Rooms and permissions
 
@@ -44,7 +44,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ### Lobby UI and setup
 
-- [ ] **M2-07: Create the lobby page and navigation entry points.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-02. Definition of Done: users can choose create room, join room, and return safely with accessible navigation.
+- [x] **M2-07: Create the lobby page and navigation entry points.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-02. Definition of Done: users can choose create room, join room, and return safely with accessible navigation. Added a static lobby page linked from home, accessible create/join section navigation, and a home return link; forms remain M2-08.
 - [ ] **M2-08: Build create/join forms with client-side feedback.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-02, M2-03, M2-07. Definition of Done: forms validate required fields, disable during requests, and show server errors without trusting client validation.
 - [ ] **M2-09: Build a synchronised waiting-room roster and connection indicators.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-03, M2-07. Definition of Done: every member sees current players, host marker, ready state, and join/leave notifications.
 - [ ] **M2-10: Add ready/unready state transitions.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-09. Definition of Done: server persists ready state per member and broadcasts authoritative room state.

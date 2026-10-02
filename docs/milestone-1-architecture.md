@@ -18,6 +18,7 @@ prison_dilemma/
 ├── public/
 │   ├── css/main.css
 │   ├── index.html
+│   ├── lobby.html
 │   └── js/
 │       ├── main.js
 │       ├── network.js
@@ -47,8 +48,9 @@ The browser owns presentation and transport feedback only. It must not decide ga
 
 | Path | Responsibility |
 | --- | --- |
-| `public/index.html` | Current single-page connection-status shell and module entry point. |
-| `public/css/main.css` | Baseline page and status presentation. |
+| `public/index.html` | Home page, connection status, and entry link to the lobby. |
+| `public/lobby.html` | Lobby navigation choices for create/join and a return-to-home link. Create/join forms remain M2-08. |
+| `public/css/main.css` | Shared page, navigation, action-link, and status presentation. |
 | `public/js/main.js` | Binds Socket.IO lifecycle events to user-facing status messages. |
 | `public/js/network.js` | Creates the Socket.IO client with the bounded reconnect policy. It supplies Socket.IO a mutable copy of immutable local defaults. |
 | `public/js/ui.js` | Renders connection and reconnect status to the current page. |
@@ -132,7 +134,7 @@ The root-level prototypes are preserved source files, not runtime dependencies o
 
 | Milestone | Components intentionally not yet implemented |
 | --- | --- |
-| M2 — Lobby | M2-01 through M2-06 provide the room model, create/join/leave events, cleanup, host migration, and initial host authorization. Remaining work: readiness, round/timer settings, countdown, lobby UI, and reconnect recovery. Owners remain the room service/model and lobby UI. |
+| M2 — Lobby | M2-01 through M2-07 provide the room model, create/join/leave events, cleanup, host migration, initial host authorization, and home/lobby navigation. Remaining work: create/join forms, waiting-room synchronization, readiness, round/timer settings, countdown, and reconnect recovery. Owners remain the room service/model and lobby UI. |
 | M3 — Gameplay | Authoritative game state machine, payoff engine, choice secrecy, reveal, scores, timers, match history, anti-cheat checks, and in-match recovery. Likely owners: future `gameEngine` module and game UI. |
 | M4 — Profiles | SQLite schema/migrations, profile identity, avatars, persisted history, statistics, behaviour analysis, and achievements. Likely owners: future database, statistics, and achievements modules. |
 | M5 — AI | Strategy interface, individual AI strategies, AI match modes, and AI-statistics integration. Likely owner: future `ai` module. |

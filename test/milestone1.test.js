@@ -114,7 +114,19 @@ after(async () => {
 test("serves the frontend and returns a safe 404 response", async () => {
   const homeResponse = await fetch(`http://127.0.0.1:${port}/`);
   assert.equal(homeResponse.status, 200);
-  assert.match(await homeResponse.text(), /Prisoner's Dilemma/);
+  const homeHtml = await homeResponse.text();
+  assert.match(homeHtml, /Prisoner's Dilemma/);
+  assert.match(homeHtml, /href="\/lobby\.html"/);
+
+  const lobbyResponse = await fetch(`http://127.0.0.1:${port}/lobby.html`);
+  assert.equal(lobbyResponse.status, 200);
+  const lobbyHtml = await lobbyResponse.text();
+  assert.match(lobbyHtml, /aria-label="Main navigation"/);
+  assert.match(lobbyHtml, /href="\/"/);
+  assert.match(lobbyHtml, /href="#create-room"/);
+  assert.match(lobbyHtml, /href="#join-room"/);
+  assert.match(lobbyHtml, /id="create-room"/);
+  assert.match(lobbyHtml, /id="join-room"/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing`);
   assert.equal(missingResponse.status, 404);

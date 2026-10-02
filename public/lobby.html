@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lobby | Prisoner's Dilemma</title>
+    <link rel="stylesheet" href="/css/main.css">
+  </head>
+  <body>
+    <main class="page-shell">
+      <div class="page-content">
+        <nav class="site-nav" aria-label="Main navigation">
+          <a class="back-link" href="/">← Home</a>
+        </nav>
+
+        <section class="card" aria-labelledby="page-title">
+          <p class="eyebrow">Multiplayer lobby</p>
+          <h1 id="page-title">Start a room</h1>
+          <p id="connection-status" class="status" role="status">Connecting to the game server…</p>
+
+          <nav class="action-grid" aria-label="Room options">
+            <a class="action-card" href="#create-room">
+              <span class="action-card__title">Create a room</span>
+              <span>Start a private room and invite another player.</span>
+            </a>
+            <a class="action-card" href="#join-room">
+              <span class="action-card__title">Join a room</span>
+              <span>Join another player's room with its room code.</span>
+            </a>
+          </nav>
+        </section>
+
+        <section class="card choice-panel" id="create-room" aria-labelledby="create-title" tabindex="-1">
+          <h2 id="create-title">Create a room</h2>
+          <p>Room creation controls are coming in the next lobby step.</p>
+          <a class="back-link" href="#page-title">Back to room options</a>
+        </section>
+
+        <section class="card choice-panel" id="join-room" aria-labelledby="join-title" tabindex="-1">
+          <h2 id="join-title">Join a room</h2>
+          <p>Room code entry is coming in the next lobby step.</p>
+          <a class="back-link" href="#page-title">Back to room options</a>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

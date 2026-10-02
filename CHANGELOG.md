@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-07 lobby navigation — 2026-10-02
+
+### Added
+
+- Added a lobby page with accessible Create Room and Join Room navigation choices and a link back home.
+- Linked the home page to the lobby and added automated static-page/navigation checks.
+- Kept room forms and waiting-room behavior for their later M2 tasks.
+
+### Status
+
+- M2-07 is implemented and verified. M2-08 owns create/join forms and client-side feedback.
+
 ## Milestone 2 — M2-06 host migration — 2026-10-02
 
 ### Added
