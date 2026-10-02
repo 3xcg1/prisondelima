@@ -31,7 +31,7 @@ After a client transport was made unresponsive, structured logs showed this expe
 3. `socket.disconnected` with reason `ping timeout`
 4. A subsequent `socket.connected` after network recovery
 
-This validates transport liveness detection and client reconnection only. No room, player-session, or game-state restoration exists in Milestone 1; that state recovery remains a future Milestone 2 responsibility.
+This validated transport liveness detection and client reconnection only at the Milestone 1 baseline. Lobby player-session restoration was added later in M2-13; in-match recovery remains a Milestone 3 responsibility.
 
 ## Basic performance baseline
 

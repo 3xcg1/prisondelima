@@ -22,6 +22,35 @@ export function bindWaitingRoom(socket) {
   let pendingReady = null;
   let pendingSettings = false;
   let pendingStart = false;
+  const reconnectStorageKey = "prisoners-dilemma.room-reconnect-token";
+  let reconnectToken = null;
+  let resumeRequestedSocketId = null;
+  let resumeRetryCount = 0;
+
+  try {
+    reconnectToken = sessionStorage.getItem(reconnectStorageKey);
+  } catch {
+    // Room rendering remains available when browser storage is disabled.
+  }
+
+  const saveReconnectToken = (token) => {
+    reconnectToken = token;
+    try {
+      if (token) sessionStorage.setItem(reconnectStorageKey, token);
+      else sessionStorage.removeItem(reconnectStorageKey);
+    } catch {
+      // Recovery is best-effort when browser storage is disabled.
+    }
+  };
+
+  const requestRoomResume = () => {
+    if (!reconnectToken || !socket.connected || !socket.id || resumeRequestedSocketId === socket.id) return;
+    resumeRequestedSocketId = socket.id;
+    socket.emit("room:resume", { reconnectToken });
+  };
+
+  socket.on("connection:ready", requestRoomResume);
+  if (socket.connected) requestRoomResume();
 
   const updateSettingsControlVisibility = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
@@ -146,14 +175,23 @@ export function bindWaitingRoom(socket) {
     socket.emit("room:settings:update", { rounds, turnTimerSeconds });
   });
 
-  socket.on("room:created", ({ room, playerId }) => {
+  socket.on("room:created", ({ room, playerId, reconnectToken: token }) => {
+    saveReconnectToken(token);
     currentPlayerId = playerId;
     renderRoom(room, `Room ${room.code} created. Share the code to invite another player.`);
   });
 
-  socket.on("room:joined", ({ room, playerId }) => {
+  socket.on("room:joined", ({ room, playerId, reconnectToken: token }) => {
+    saveReconnectToken(token);
     currentPlayerId = playerId;
     renderRoom(room, `You joined room ${room.code}.`);
+  });
+
+  socket.on("room:resumed", ({ room, playerId, reconnectToken: token }) => {
+    saveReconnectToken(token);
+    resumeRetryCount = 0;
+    currentPlayerId = playerId;
+    renderRoom(room, `Connection restored to room ${room.code}.`);
   });
 
   socket.on("room:updated", ({ room }) => {
@@ -214,7 +252,44 @@ export function bindWaitingRoom(socket) {
     renderRoom(room, "The match has started.");
   });
 
+  socket.on("room:left", () => {
+    saveReconnectToken(null);
+    currentPlayerId = null;
+    currentRoom = null;
+    waitingRoom.hidden = true;
+  });
+
+  socket.on("room:closed", ({ roomCode }) => {
+    if (currentRoom?.code !== roomCode) return;
+    saveReconnectToken(null);
+    currentPlayerId = null;
+    currentRoom = null;
+    waitingRoom.hidden = true;
+  });
+
   socket.on("app:error", ({ error }) => {
+    if (error?.code === "PLAYER_STILL_CONNECTED") {
+      if (resumeRetryCount < 12 && reconnectToken) {
+        resumeRetryCount += 1;
+        resumeRequestedSocketId = null;
+        setTimeout(requestRoomResume, 250);
+      }
+      return;
+    }
+    if (["INVALID_RECONNECT_TOKEN", "ROOM_NOT_RESUMABLE", "RECONNECT_WINDOW_EXPIRED"].includes(error?.code)) {
+      saveReconnectToken(null);
+      currentPlayerId = null;
+      currentRoom = null;
+      codeElement.textContent = "";
+      rosterElement.replaceChildren();
+      waitingRoom.hidden = false;
+      readyButton.disabled = true;
+      startButton.hidden = true;
+      settingsForm.hidden = true;
+      matchStatus.textContent = error.message || "This room can no longer be restored.";
+      noticeElement.textContent = "Room recovery is no longer available.";
+      return;
+    }
     if (pendingReady !== null) {
       pendingReady = null;
       updateReadyButton();

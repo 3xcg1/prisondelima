@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-13 lobby recovery — 2026-10-02
+
+### Added
+
+- Added a private rotating reconnect token and a 30-second lobby recovery window, preserving player identity, readiness, and settings.
+- Marked unexpected disconnects in room snapshots, migrated disconnected host authority to the earliest-joined connected member, and removed players when recovery expires.
+- Rebound resumed players to their new socket and rejected expired, replayed, and stale credentials/events; the browser retries briefly if the old connection has not closed yet.
+- Cancelled the M2-12 countdown when a player unexpectedly disconnects and restored the room to waiting.
+
+### Status
+
+- M2-13 is implemented and verified. M2-14 lifecycle/edge-case test coverage and M2-15 final review remain. In-match recovery remains M3 work.
+
 ## Milestone 2 — M2-12 start gating and countdown — 2026-10-02
 
 ### Added

@@ -90,6 +90,17 @@ export function validateRoomJoin(payload) {
   return { roomCode, displayName: normalizeDisplayName(payload.displayName) };
 }
 
+export function validateRoomResume(payload) {
+  if (!isPlainObject(payload)) {
+    throw new ValidationError("Payload must be an object.");
+  }
+  requireExactKeys(payload, ["reconnectToken"]);
+  if (typeof payload.reconnectToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(payload.reconnectToken)) {
+    throw new ValidationError("Reconnect token is invalid.", "INVALID_RECONNECT_TOKEN");
+  }
+  return { reconnectToken: payload.reconnectToken };
+}
+
 export function validateRoomSettingsUpdate(payload) {
   if (!isPlainObject(payload)) {
     throw new ValidationError("Payload must be an object.");

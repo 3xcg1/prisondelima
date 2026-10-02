@@ -193,6 +193,57 @@ export class RoomRegistry {
     return code ? this.#rooms.get(code) : undefined;
   }
 
+  markDisconnected(socketId, disconnectedAt = Date.now()) {
+    const room = this.getForSocket(socketId);
+    const player = room?.players.find((member) => member.socketId === socketId);
+    if (!room || !player) return undefined;
+    this.#roomBySocketId.delete(socketId);
+    player.socketId = null;
+    player.disconnectedAt = disconnectedAt;
+    return { room, player };
+  }
+
+  resumePlayer(socketId, reconnectTokenHash, rotatedTokenHash) {
+    if (this.#roomBySocketId.has(socketId)) return undefined;
+    for (const room of this.#rooms.values()) {
+      const player = room.players.find((member) => member.reconnectTokenHash === reconnectTokenHash);
+      if (!player || player.socketId !== null) continue;
+      player.socketId = socketId;
+      player.reconnectTokenHash = rotatedTokenHash;
+      delete player.disconnectedAt;
+      this.#roomBySocketId.set(socketId, room.code);
+      return { room, player };
+    }
+    return undefined;
+  }
+
+  findPlayerByReconnectTokenHash(reconnectTokenHash) {
+    for (const room of this.#rooms.values()) {
+      const player = room.players.find((member) => member.reconnectTokenHash === reconnectTokenHash);
+      if (player) return { room, player };
+    }
+    return undefined;
+  }
+
+  expireDisconnectedPlayer(reconnectTokenHash) {
+    for (const room of this.#rooms.values()) {
+      const playerIndex = room.players.findIndex((member) => member.reconnectTokenHash === reconnectTokenHash);
+      if (playerIndex < 0) continue;
+      const player = room.players[playerIndex];
+      if (player.socketId !== null) return undefined;
+      room.players.splice(playerIndex, 1);
+      const wasHost = player.playerId === room.hostPlayerId;
+      const closed = room.players.length === 0;
+      if (wasHost && !closed) {
+        const successor = [...room.players].sort((left, right) => left.joinOrder - right.joinOrder)[0];
+        room.hostPlayerId = successor.playerId;
+      }
+      if (closed) this.#forgetRoom(room);
+      return { room, player, closed, hostChanged: wasHost && !closed };
+    }
+    return undefined;
+  }
+
   addPlayer(code, player) {
     const room = this.getByCode(code);
     if (!room) throw new Error("Room is not registered.");

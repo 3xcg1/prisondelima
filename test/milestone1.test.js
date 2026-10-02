@@ -13,6 +13,12 @@ import {
   cancelRoomCountdown,
   completeRoomCountdown,
   generateUniqueRoomCode,
+  disconnectRoomMemberForSocket,
+  expireDisconnectedRoomPlayer,
+  issueReconnectTokenForSocket,
+  joinRoomForSocket,
+  resumeRoomPlayerForSocket,
+  RECONNECT_GRACE_MS,
   requestRoomStartForSocket,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -20,7 +26,7 @@ import {
   updateRoomMatchSettingsForSocket,
   updateRoomVisibilityForSocket,
 } from "../server/room-service.js";
-import { validateRoomReadyUpdate, validateRoomSettingsUpdate } from "../server/validation.js";
+import { validateRoomReadyUpdate, validateRoomResume, validateRoomSettingsUpdate } from "../server/validation.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let port;
@@ -423,6 +429,12 @@ test("match settings validate bounded rounds and the supported timer choices", (
   assert.deepEqual(validateRoomSettingsUpdate({ visibility: "public" }), { visibility: "public" });
 });
 
+test("reconnect payload accepts only a well-formed private token", () => {
+  assert.deepEqual(validateRoomResume({ reconnectToken: "A".repeat(43) }), { reconnectToken: "A".repeat(43) });
+  assert.throws(() => validateRoomResume({ reconnectToken: "short" }), { code: "INVALID_RECONNECT_TOKEN" });
+  assert.throws(() => validateRoomResume({ reconnectToken: "A".repeat(43), playerId: "forged" }), { code: "INVALID_PAYLOAD" });
+});
+
 test("only the host can update match settings while waiting", () => {
   const registry = new RoomRegistry();
   const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
@@ -453,6 +465,46 @@ test("match start requires two connected ready members and follows the legal cou
   assert.equal(requestRoomStartForSocket({ registry, socketId: "host-socket" }), room);
   assert.equal(completeRoomCountdown(room), room);
   assert.equal(room.state, "in_match");
+});
+
+test("lobby recovery rebinds the same player, rotates credentials, and rejects stale sockets", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  const oldToken = issueReconnectTokenForSocket({ registry, socketId: "host-socket" });
+  assert.throws(() => resumeRoomPlayerForSocket({ registry, socketId: "duplicate-socket", reconnectToken: oldToken }), { code: "PLAYER_STILL_CONNECTED" });
+  joinRoomForSocket({ registry, socketId: "guest-socket", roomCode: room.code, displayName: "Guest", createId: () => "guest-id" });
+  issueReconnectTokenForSocket({ registry, socketId: "guest-socket" });
+  room.players[0].ready = true;
+
+  const disconnected = disconnectRoomMemberForSocket({ registry, socketId: "host-socket", now: () => 100 });
+  assert.equal(disconnected.room.players[0].socketId, null);
+  assert.equal(disconnected.room.players[0].ready, true);
+  assert.equal(disconnected.room.hostPlayerId, "guest-id");
+  assert.throws(() => setRoomReadyForSocket({ registry, socketId: "host-socket", ready: false }), { code: "NOT_IN_ROOM" });
+
+  const resumed = resumeRoomPlayerForSocket({ registry, socketId: "host-reconnected", reconnectToken: oldToken, now: () => 101 });
+  assert.equal(resumed.player.playerId, "host-id");
+  assert.equal(resumed.room.hostPlayerId, "guest-id");
+  assert.equal(resumed.player.ready, true);
+  assert.notEqual(resumed.reconnectToken, oldToken);
+  assert.throws(() => resumeRoomPlayerForSocket({ registry, socketId: "stale-replay", reconnectToken: oldToken, now: () => 102 }), { code: "INVALID_RECONNECT_TOKEN" });
+  assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 20, turnTimerSeconds: null }), { code: "FORBIDDEN" });
+});
+
+test("lobby recovery expires disconnected players after the grace window", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  const token = issueReconnectTokenForSocket({ registry, socketId: "host-socket" });
+  disconnectRoomMemberForSocket({ registry, socketId: "host-socket", now: () => 1_000 });
+  assert.throws(() => resumeRoomPlayerForSocket({
+    registry,
+    socketId: "too-late",
+    reconnectToken: token,
+    now: () => 1_001 + RECONNECT_GRACE_MS,
+  }), { code: "RECONNECT_WINDOW_EXPIRED" });
+  const expired = expireDisconnectedRoomPlayer({ registry, reconnectTokenHash: room.players[0].reconnectTokenHash });
+  assert.equal(expired.closed, true);
+  assert.equal(registry.size, 0);
 });
 
 test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {
@@ -575,6 +627,96 @@ test("an explicit leave cancels an active countdown and returns the remaining ro
   assert.equal(waitingRoom.state, "waiting");
   assert.deepEqual(waitingRoom.players.map(({ displayName, isHost }) => ({ displayName, isHost })), [{ displayName: "Host", isHost: true }]);
   assert.equal((await left)[0].closed, false);
+});
+
+test("unexpected host disconnect preserves the lobby, migrates host, and reconnect restores the same member", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom, reconnectToken }] = await createdEvent;
+  assert.equal(typeof reconnectToken, "string");
+  assert.equal(JSON.stringify(createdRoom).includes("reconnectToken"), false);
+  assert.equal(JSON.stringify(createdRoom).includes("reconnectTokenHash"), false);
+
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  const hostJoinedSnapshot = waitForEvent(hostClient.socket, "room:updated");
+  const guestJoinedSnapshot = waitForEvent(guestClient.socket, "room:updated");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  const [{ room: joinedRoom, reconnectToken: guestToken }] = await joinedEvent;
+  await Promise.all([hostJoinedSnapshot, guestJoinedSnapshot]);
+  assert.equal(typeof guestToken, "string");
+
+  const hostSettings = waitForEvent(hostClient.socket, "room:updated");
+  const guestSettings = waitForEvent(guestClient.socket, "room:updated");
+  const settingsAck = waitForEvent(hostClient.socket, "room:settings:updated");
+  hostClient.socket.emit("room:settings:update", { rounds: 20, turnTimerSeconds: 60 });
+  await Promise.all([hostSettings, guestSettings, settingsAck]);
+
+  const hostReady = waitForEvent(hostClient.socket, "room:updated");
+  const guestReady = waitForEvent(guestClient.socket, "room:updated");
+  hostClient.socket.emit("room:ready:update", { ready: true });
+  await Promise.all([hostReady, guestReady]);
+
+  const disconnectedSnapshot = waitForEvent(guestClient.socket, "room:updated");
+  hostClient.socket.disconnect();
+  const [{ room: disconnectedRoom }] = await disconnectedSnapshot;
+  assert.equal(disconnectedRoom.players[0].connected, false);
+  assert.equal(disconnectedRoom.players[0].ready, true);
+  assert.equal(disconnectedRoom.players[1].isHost, true);
+
+  const resumedClient = await connectTestSocket(t);
+  const resumed = waitForEvent(resumedClient.socket, "room:resumed");
+  const reconnectedSnapshot = waitForEvent(guestClient.socket, "room:updated");
+  resumedClient.socket.emit("room:resume", { reconnectToken });
+  const [{ room: resumedRoom, playerId, reconnectToken: rotatedToken }] = await resumed;
+  const [{ room: guestRoom }] = await reconnectedSnapshot;
+  assert.equal(playerId, createdRoom.players[0].playerId);
+  assert.notEqual(rotatedToken, reconnectToken);
+  assert.deepEqual(resumedRoom, guestRoom);
+  assert.equal(resumedRoom.players[0].connected, true);
+  assert.equal(resumedRoom.players[0].ready, true);
+  assert.deepEqual(resumedRoom.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private" });
+  assert.equal(resumedRoom.players[0].isHost, false);
+  assert.equal(resumedRoom.players[1].isHost, true);
+
+  const staleCredentialClient = await connectTestSocket(t);
+  const staleTokenError = waitForEvent(staleCredentialClient.socket, "app:error");
+  staleCredentialClient.socket.emit("room:resume", { reconnectToken });
+  assert.equal((await staleTokenError)[0].error.code, "INVALID_RECONNECT_TOKEN");
+});
+
+test("unexpected disconnect during countdown cancels the countdown and migrates the host", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  const hostJoined = waitForEvent(hostClient.socket, "room:updated");
+  const guestJoined = waitForEvent(guestClient.socket, "room:updated");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await Promise.all([joinedEvent, hostJoined, guestJoined]);
+
+  for (const [sender, receiver] of [[hostClient, guestClient], [guestClient, hostClient]]) {
+    const senderUpdate = waitForEvent(sender.socket, "room:updated");
+    const receiverUpdate = waitForEvent(receiver.socket, "room:updated");
+    sender.socket.emit("room:ready:update", { ready: true });
+    await Promise.all([senderUpdate, receiverUpdate]);
+  }
+  const hostCountdown = waitForEvent(hostClient.socket, "room:countdown");
+  const guestCountdown = waitForEvent(guestClient.socket, "room:countdown");
+  hostClient.socket.emit("room:start", {});
+  await Promise.all([hostCountdown, guestCountdown]);
+
+  const cancelled = waitForEvent(guestClient.socket, "room:countdown:cancelled");
+  const updated = waitForEvent(guestClient.socket, "room:updated");
+  hostClient.socket.disconnect();
+  const [[{ room: cancelledRoom }], [{ room: updatedRoom }]] = await Promise.all([cancelled, updated]);
+  assert.equal(cancelledRoom.state, "waiting");
+  assert.equal(updatedRoom.state, "waiting");
+  assert.equal(updatedRoom.players[0].connected, false);
+  assert.equal(updatedRoom.players[1].isHost, true);
 });
 
 test("host match settings are broadcast to both clients and non-host changes are rejected", async (t) => {

@@ -39,7 +39,7 @@ Started the app with `npm start`, connected two independent Socket.IO clients, a
 
 ## M2-06 two-client host migration check
 
-Started the app with `npm start` and connected two independent Socket.IO clients. Client 1 created a room, client 2 joined, and client 1 explicitly left. Client 2 received `room:updated` showing itself as host and successfully changed room visibility, confirming the migrated host permission. Client 1 received `room:left` with `closed: false`. Result: passed. Unexpected disconnect and reconnect recovery remain M2-13.
+Started the app with `npm start` and connected two independent Socket.IO clients. Client 1 created a room, client 2 joined, and client 1 explicitly left. Client 2 received `room:updated` showing itself as host and successfully changed room visibility, confirming the migrated host permission. Client 1 received `room:left` with `closed: false`. Result: passed. Unexpected disconnect and reconnect recovery was added in M2-13.
 
 ## M2-07 lobby navigation check
 
@@ -53,11 +53,11 @@ Automated tests cover trimmed display names, the 24-character limit, control-cha
 
 The automated two-client join check subscribes both the existing host and joining client to `room:updated` before joining. Both receive the same authoritative two-player roster, while the joining client also receives its `room:joined` acknowledgement.
 
-For the live two-client check, client 1 created a room and client 2 joined. Both received the same roster containing host/player roles, `ready: false`, and `connected: true`. Client 2 then left and client 1 received the reduced roster. Result: passed. The lobby renderer displays host/player role, ready/not-ready state, and connected/disconnected state from the public room snapshot; unexpected disconnect recovery remains M2-13.
+For the live two-client check, client 1 created a room and client 2 joined. Both received the same roster containing host/player roles, `ready: false`, and `connected: true`. Client 2 then left and client 1 received the reduced roster. Result: passed. The lobby renderer displays host/player role, ready/not-ready state, and connected/disconnected state from the public room snapshot; unexpected disconnect recovery was added in M2-13.
 
 ## M2-10 ready/unready synchronization check
 
-Automated tests verify boolean payload validation, socket-derived membership, waiting-room enforcement, and ready/unready broadcasts. The two-client manual check toggled host and guest ready on and off in turn; after each request, both clients received identical snapshots with the expected per-player `ready` values. Readiness updates are unavailable outside the waiting state; disconnect recovery remains M2-13.
+Automated tests verify boolean payload validation, socket-derived membership, waiting-room enforcement, and ready/unready broadcasts. The two-client manual check toggled host and guest ready on and off in turn; after each request, both clients received identical snapshots with the expected per-player `ready` values. Readiness updates are unavailable outside the waiting state.
 
 ## M2-11 host match-settings check
 
@@ -66,3 +66,7 @@ Automated tests verify boolean payload validation, socket-derived membership, wa
 ## M2-12 gated start and countdown check
 
 Automated two-client coverage verifies a one-player start and a start with one unready player both return `ROOM_NOT_READY`; after both members are ready, both receive identical countdown ticks `[3, 2, 1]` and the same `room:started` snapshot with state `in_match`. Explicit leave during countdown returns the remaining room to `waiting` and cancels the countdown. The UI disables the host start control until both connected players are ready and renders the synchronized countdown/start state. A live two-client check repeated the blocked-start cases, then readied both players and confirmed identical ticks and final snapshots. Result: passed.
+
+## M2-13 unexpected disconnect and lobby recovery check
+
+Automated coverage validates a private exact-shape reconnect token, preserves the same player identity/readiness during rebind, rotates the token, rejects replayed tokens and old socket IDs, migrates host authority to the connected guest, and expires disconnected players after 30 seconds. A live two-client check created and joined a room, disconnected the host transport unexpectedly, and observed the guest become host while the old host remained visibly disconnected. A fresh client resumed with the host's private token and received the same player ID and room snapshot; the promoted host remained host. Replaying the old token returned `INVALID_RECONNECT_TOKEN`. Result: passed. Disconnecting during M2-12 countdown cancels countdown; unexpected disconnect during `in_match` remains M3 recovery work.

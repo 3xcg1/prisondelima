@@ -690,6 +690,8 @@ Networking
 - Handle reconnects while in lobby.
 - Handle unexpected disconnects.
 
+Lobby recovery policy: a private reconnect credential can reclaim the same disconnected player for 30 seconds. During the grace period the room retains that player, readiness, and settings while showing the player as disconnected. If the host disconnects, authority moves to the earliest-joined connected player and does not move back on the host's return. An explicit leave remains immediate. A disconnect during countdown cancels the countdown. Expiry removes the disconnected player and closes the room if empty. Reconnecting to an `in_match` room is outside M2 and belongs to gameplay recovery.
+
 Validation
 
 Prevent:

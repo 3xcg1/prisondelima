@@ -4,9 +4,14 @@ import {
   createRoomForSocket,
   cancelRoomCountdown,
   completeRoomCountdown,
+  disconnectRoomMemberForSocket,
+  expireDisconnectedRoomPlayer,
+  issueReconnectTokenForSocket,
   joinRoomForSocket,
   leaveRoomForSocket,
   requestRoomStartForSocket,
+  RECONNECT_GRACE_MS,
+  resumeRoomPlayerForSocket,
   setRoomReadyForSocket,
   updateRoomMatchSettingsForSocket,
   updateRoomVisibilityForSocket,
@@ -18,6 +23,7 @@ import {
   validateRoomJoin,
   validateRoomLeave,
   validateRoomReadyUpdate,
+  validateRoomResume,
   validateRoomSettingsUpdate,
   validateRoomStartRequest,
 } from "./validation.js";
@@ -27,6 +33,7 @@ const COUNTDOWN_SECONDS = 3;
 /** Register current connection and room-lifecycle events; other lobby/game events remain future work. */
 export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegistry() } = {}) {
   const countdownTimers = new Map();
+  const reconnectTimers = new Map();
 
   const broadcastCountdownTick = (roomCode, secondsRemaining) => {
     const room = roomRegistry.getByCode(roomCode);
@@ -83,13 +90,14 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           socketId: socket.id,
           displayName,
         });
+        const reconnectToken = issueReconnectTokenForSocket({ registry: roomRegistry, socketId: socket.id });
         await socket.join(room.code);
         logger.info("room.created", {
           roomCode: room.code,
           hostPlayerId: room.hostPlayerId,
           activeRoomCount: roomRegistry.size,
         });
-        socket.emit("room:created", { room: serializePublicRoom(room), playerId: room.hostPlayerId });
+        socket.emit("room:created", { room: serializePublicRoom(room), playerId: room.hostPlayerId, reconnectToken });
       },
       logger,
     );
@@ -105,6 +113,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           roomCode,
           displayName,
         });
+        const reconnectToken = issueReconnectTokenForSocket({ registry: roomRegistry, socketId: socket.id });
         await socket.join(room.code);
         logger.info("room.player_joined", {
           roomCode: room.code,
@@ -112,7 +121,41 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         });
         io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
         const playerId = room.players.find((player) => player.socketId === socket.id)?.playerId;
-        socket.emit("room:joined", { room: serializePublicRoom(room), playerId });
+        socket.emit("room:joined", { room: serializePublicRoom(room), playerId, reconnectToken });
+      },
+      logger,
+    );
+
+    registerValidatedHandler(
+      socket,
+      "room:resume",
+      validateRoomResume,
+      async ({ reconnectToken }) => {
+        const result = resumeRoomPlayerForSocket({
+          registry: roomRegistry,
+          socketId: socket.id,
+          reconnectToken,
+        });
+        const oldTokenHash = result.previousReconnectTokenHash;
+        if (oldTokenHash) {
+          clearTimeout(reconnectTimers.get(oldTokenHash));
+          reconnectTimers.delete(oldTokenHash);
+          delete result.player.previousReconnectTokenHash;
+        }
+        await socket.join(result.room.code);
+        const publicRoom = serializePublicRoom(result.room);
+        io.to(result.room.code).emit("room:updated", { room: publicRoom });
+        socket.emit("room:resumed", {
+          room: publicRoom,
+          playerId: result.player.playerId,
+          reconnectToken: result.reconnectToken,
+        });
+        logger.info("room.player_resumed", {
+          roomCode: result.room.code,
+          playerId: result.player.playerId,
+          hostChanged: result.hostChanged,
+          hostPlayerId: result.hostChanged ? result.room.hostPlayerId : undefined,
+        });
       },
       logger,
     );
@@ -211,12 +254,48 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
     );
 
     socket.on("disconnect", (reason) => {
-      // A heartbeat only detects an unreachable transport. Room/session recovery
-      // belongs to the authoritative room model introduced in Milestone 2.
       if (reason === "ping timeout") {
         logger.warn("socket.liveness_timeout", { socketId: socket.id });
       }
       logger.info("socket.disconnected", { socketId: socket.id, reason });
+
+      const result = disconnectRoomMemberForSocket({ registry: roomRegistry, socketId: socket.id });
+      if (!result) return;
+      const { room, player } = result;
+      if (result.countdownCancelled) {
+        clearTimeout(countdownTimers.get(room.code));
+        countdownTimers.delete(room.code);
+        io.to(room.code).emit("room:countdown:cancelled", { room: serializePublicRoom(room) });
+      }
+      io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
+      logger.info("room.player_disconnected", {
+        roomCode: room.code,
+        playerId: player.playerId,
+        hostChanged: result.hostChanged,
+        hostPlayerId: result.hostChanged ? room.hostPlayerId : undefined,
+      });
+
+      if (room.state !== "in_match" && player.reconnectTokenHash) {
+        const reconnectTokenHash = player.reconnectTokenHash;
+        const timer = setTimeout(() => {
+          reconnectTimers.delete(reconnectTokenHash);
+          const expired = expireDisconnectedRoomPlayer({ registry: roomRegistry, reconnectTokenHash });
+          if (!expired) return;
+          if (expired.closed) {
+            io.to(room.code).emit("room:closed", { roomCode: room.code, reason: "empty" });
+          } else {
+            io.to(room.code).emit("room:updated", { room: serializePublicRoom(expired.room) });
+          }
+          logger.info("room.reconnect_window_expired", {
+            roomCode: room.code,
+            playerId: expired.player.playerId,
+            roomClosed: expired.closed,
+            hostChanged: expired.hostChanged,
+          });
+        }, RECONNECT_GRACE_MS);
+        timer.unref?.();
+        reconnectTimers.set(reconnectTokenHash, timer);
+      }
     });
   });
 }
