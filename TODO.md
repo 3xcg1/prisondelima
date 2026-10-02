@@ -4,9 +4,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 28% (Milestone 1 is complete; M2-01 through M2-10 are implemented; later tasks remain).
-- **Current blockers:** No implementation blockers for completed tasks. Match settings, countdown, and remaining lobby flows are unimplemented.
-- **Recommended next task:** **M2-11: add host match-setting controls for rounds and turn timer.**
+- **Estimated project completion:** 29% (Milestone 1 is complete; M2-01 through M2-11 are implemented; later tasks remain).
+- **Current blockers:** M2-12 countdown/start gating, M2-13 reconnect/disconnect recovery, and M2-14/15 milestone test/review work remain.
+- **Recommended next task:** **M2-12: gate match start and show a pre-match countdown.**
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -48,7 +48,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M2-08: Build create/join forms with client-side feedback.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-02, M2-03, M2-07. Definition of Done: forms validate required fields, disable during requests, and show server errors without trusting client validation. The lobby forms use `room:create` / `room:join`, show pending, success, and server-error feedback, and validate names/codes before submission. M2-09 adds the synchronized roster after those flows.
 - [x] **M2-09: Build a synchronised waiting-room roster and connection indicators.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-03, M2-07. Definition of Done: every member sees current players, host marker, ready state, and join/leave notifications. Joins now broadcast authoritative `room:updated` snapshots to room members; explicit leaves keep broadcasting the remaining roster. The waiting room shows name, host/player role, connected state, and current ready state and announces membership/host changes. Unexpected disconnect/reconnect recovery remains M2-13.
 - [x] **M2-10: Add ready/unready state transitions.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-09. Definition of Done: server persists ready state per member and broadcasts authoritative room state. Any room member may submit a boolean state for their socket while the room is waiting; the server rejects malformed/nonmember/non-waiting requests and broadcasts the updated public room to all members.
-- [ ] **M2-11: Add host match-setting controls for rounds and turn timer.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-04, M2-09. Definition of Done: host can select 5/10/20/50/custom/unlimited rounds and 30/60/90/no timer; server validates ranges and syncs values.
+- [x] **M2-11: Add host match-setting controls for rounds and turn timer.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-04, M2-09. Definition of Done: host can select 5/10/20/50/custom/unlimited rounds and 30/60/90/no timer; server validates ranges and syncs values. Custom rounds are bounded to whole numbers 1–1000; `null` represents unlimited rounds or no timer. The host-only update is validated server-side and the authoritative snapshot is broadcast to every member.
 - [ ] **M2-12: Gate match start and show a pre-match countdown.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-10, M2-11. Definition of Done: only host can start when all required players are ready; all clients receive one synchronised 3–2–1 transition.
 
 ### Quality and documentation

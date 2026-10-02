@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-11 host match settings — 2026-10-02
+
+### Added
+
+- Added host-only lobby controls for preset/custom/unlimited rounds and optional turn timers.
+- Validated rounds (whole numbers 1–1000 or unlimited) and timers (30, 60, 90 seconds or none) on the server.
+- Broadcast authoritative setting snapshots to all room members while preserving the host acknowledgement event.
+
+### Status
+
+- M2-11 is implemented and verified. Start countdown (M2-12) and unexpected disconnect/reconnect recovery (M2-13) remain outstanding.
+
 ## Milestone 2 — M2-10 ready state — 2026-10-02
 
 ### Added

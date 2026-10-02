@@ -37,6 +37,27 @@
           <h3>Players</h3>
           <ul id="room-roster" class="room-roster" aria-label="Players in this room"></ul>
           <button class="action-link ready-toggle" id="room-ready-toggle" type="button" aria-pressed="false" disabled>Mark ready</button>
+          <section class="match-settings" aria-labelledby="match-settings-title">
+            <h3 id="match-settings-title">Match settings</h3>
+            <p>Rounds: <strong id="room-rounds">5</strong></p>
+            <p>Turn timer: <strong id="room-turn-timer">No timer</strong></p>
+            <form id="match-settings-form" hidden>
+              <label for="rounds-choice">Rounds</label>
+              <select id="rounds-choice" name="roundsChoice">
+                <option value="5">5</option><option value="10">10</option>
+                <option value="20">20</option><option value="50">50</option>
+                <option value="custom">Custom</option><option value="unlimited">Unlimited</option>
+              </select>
+              <label id="custom-rounds-label" for="custom-rounds" hidden>Custom rounds (1–1000)</label>
+              <input id="custom-rounds" type="number" min="1" max="1000" step="1" value="10" hidden>
+              <label for="turn-timer-choice">Turn timer</label>
+              <select id="turn-timer-choice" name="turnTimerSeconds">
+                <option value="">No timer</option><option value="30">30 seconds</option>
+                <option value="60">60 seconds</option><option value="90">90 seconds</option>
+              </select>
+              <button class="action-link" id="save-match-settings" type="submit">Save settings</button>
+            </form>
+          </section>
         </section>
 
         <section class="card choice-panel" id="create-room" aria-labelledby="create-title" tabindex="-1">

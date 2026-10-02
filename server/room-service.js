@@ -132,6 +132,16 @@ export function updateRoomVisibilityForSocket({ registry, socketId, visibility }
   return room;
 }
 
+export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds }) {
+  const room = requireRoomHost(registry, socketId);
+  if (room.state !== ROOM_STATE.WAITING) {
+    throw new ValidationError("Room settings can only be changed while waiting.", "ROOM_NOT_EDITABLE");
+  }
+  room.settings.rounds = rounds;
+  room.settings.turnTimerSeconds = turnTimerSeconds;
+  return room;
+}
+
 /** M2-04 protects the start operation; readiness/countdown behavior is completed later. */
 export function requestRoomStartForSocket({ registry, socketId }) {
   const room = requireRoomHost(registry, socketId);

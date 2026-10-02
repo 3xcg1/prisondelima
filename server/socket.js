@@ -6,6 +6,7 @@ import {
   leaveRoomForSocket,
   requestRoomStartForSocket,
   setRoomReadyForSocket,
+  updateRoomMatchSettingsForSocket,
   updateRoomVisibilityForSocket,
 } from "./room-service.js";
 import {
@@ -136,18 +137,17 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       socket,
       "room:settings:update",
       validateRoomSettingsUpdate,
-      ({ visibility }) => {
-        const room = updateRoomVisibilityForSocket({
-          registry: roomRegistry,
-          socketId: socket.id,
-          visibility,
-        });
+      (settings) => {
+        const room = Object.hasOwn(settings, "visibility")
+          ? updateRoomVisibilityForSocket({ registry: roomRegistry, socketId: socket.id, visibility: settings.visibility })
+          : updateRoomMatchSettingsForSocket({ registry: roomRegistry, socketId: socket.id, ...settings });
         logger.info("room.settings_updated", {
           roomCode: room.code,
-          setting: "visibility",
-          value: visibility,
+          settings,
         });
-        socket.emit("room:settings:updated", { room: serializePublicRoom(room) });
+        const publicRoom = serializePublicRoom(room);
+        io.to(room.code).emit("room:updated", { room: publicRoom });
+        socket.emit("room:settings:updated", { room: publicRoom });
       },
       logger,
     );

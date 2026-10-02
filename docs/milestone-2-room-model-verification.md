@@ -58,3 +58,7 @@ For the live two-client check, client 1 created a room and client 2 joined. Both
 ## M2-10 ready/unready synchronization check
 
 Automated tests verify boolean payload validation, socket-derived membership, waiting-room enforcement, and ready/unready broadcasts. The two-client manual check toggled host and guest ready on and off in turn; after each request, both clients received identical snapshots with the expected per-player `ready` values. Readiness updates are unavailable outside the waiting state; disconnect recovery remains M2-13.
+
+## M2-11 host match-settings check
+
+`npm test` covers the rounds/timer allowed values, custom-round boundaries, malformed setting payloads, host-only authorization, waiting-room-only updates, and matching snapshots delivered to both clients. A live two-client Socket.IO check set 20 rounds and a 60-second timer as host; both clients received identical `room:updated` snapshots and the host received `room:settings:updated`. A guest attempt to change settings returned `FORBIDDEN`. Result: passed. Browser-level visual inspection was not performed.

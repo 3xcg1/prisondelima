@@ -15,9 +15,10 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   setRoomReadyForSocket,
+  updateRoomMatchSettingsForSocket,
   updateRoomVisibilityForSocket,
 } from "../server/room-service.js";
-import { validateRoomReadyUpdate } from "../server/validation.js";
+import { validateRoomReadyUpdate, validateRoomSettingsUpdate } from "../server/validation.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let port;
@@ -404,6 +405,32 @@ test("ready update payload accepts only a boolean ready value", () => {
   assert.throws(() => validateRoomReadyUpdate({ ready: true, playerId: "forged" }), { code: "INVALID_PAYLOAD" });
 });
 
+test("match settings validate bounded rounds and the supported timer choices", () => {
+  assert.deepEqual(validateRoomSettingsUpdate({ rounds: 5, turnTimerSeconds: 30 }), { rounds: 5, turnTimerSeconds: 30 });
+  assert.deepEqual(validateRoomSettingsUpdate({ rounds: 1000, turnTimerSeconds: 90 }), { rounds: 1000, turnTimerSeconds: 90 });
+  assert.deepEqual(validateRoomSettingsUpdate({ rounds: null, turnTimerSeconds: null }), { rounds: null, turnTimerSeconds: null });
+  for (const rounds of [0, 1001, 2.5, "10", "unlimited"]) {
+    assert.throws(() => validateRoomSettingsUpdate({ rounds, turnTimerSeconds: null }), { code: "INVALID_ROOM_SETTING" });
+  }
+  for (const turnTimerSeconds of [15, 45, "30", false]) {
+    assert.throws(() => validateRoomSettingsUpdate({ rounds: 5, turnTimerSeconds }), { code: "INVALID_ROOM_SETTING" });
+  }
+  assert.throws(() => validateRoomSettingsUpdate({ rounds: 5 }), { code: "INVALID_PAYLOAD" });
+  assert.deepEqual(validateRoomSettingsUpdate({ visibility: "public" }), { visibility: "public" });
+});
+
+test("only the host can update match settings while waiting", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  registry.addPlayer(room.code, { playerId: "guest-id", displayName: "Guest", socketId: "guest-socket", ready: false, joinOrder: 1 });
+  assert.equal(updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 20, turnTimerSeconds: 60 }), room);
+  assert.deepEqual(room.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private" });
+  assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "guest-socket", rounds: 50, turnTimerSeconds: 90 }), { code: "FORBIDDEN" });
+  assert.equal(room.settings.rounds, 20);
+  room.state = "countdown";
+  assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 50, turnTimerSeconds: 90 }), { code: "ROOM_NOT_EDITABLE" });
+});
+
 test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {
   const hostClient = await connectTestSocket(t);
   const guestClient = await connectTestSocket(t);
@@ -432,6 +459,31 @@ test("host can update a room setting while non-host updates and start attempts a
   hostClient.socket.emit("room:start", {});
   assert.equal((await hostStart)[0].error.code, "ROOM_NOT_READY");
   assert.equal(updatedRoom.state, "waiting");
+});
+
+test("host match settings are broadcast to both clients and non-host changes are rejected", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await joinedEvent;
+
+  const hostSnapshot = waitForEvent(hostClient.socket, "room:updated");
+  const guestSnapshot = waitForEvent(guestClient.socket, "room:updated");
+  const hostAck = waitForEvent(hostClient.socket, "room:settings:updated");
+  hostClient.socket.emit("room:settings:update", { rounds: 20, turnTimerSeconds: 60 });
+  const [{ room: hostRoom }] = await hostSnapshot;
+  const [{ room: guestRoom }] = await guestSnapshot;
+  assert.deepEqual(hostRoom.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private" });
+  assert.deepEqual(guestRoom.settings, hostRoom.settings);
+  assert.deepEqual((await hostAck)[0].room.settings, hostRoom.settings);
+
+  const denied = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:settings:update", { rounds: 50, turnTimerSeconds: 90 });
+  assert.equal((await denied)[0].error.code, "FORBIDDEN");
 });
 
 test("guest can explicitly leave and remaining members receive the updated roster", async (t) => {

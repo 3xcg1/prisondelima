@@ -7,9 +7,33 @@ export function bindWaitingRoom(socket) {
   const noticeElement = waitingRoom.querySelector("#room-notice");
   const rosterElement = waitingRoom.querySelector("#room-roster");
   const readyButton = waitingRoom.querySelector("#room-ready-toggle");
+  const roundsSummary = waitingRoom.querySelector("#room-rounds");
+  const timerSummary = waitingRoom.querySelector("#room-turn-timer");
+  const settingsForm = waitingRoom.querySelector("#match-settings-form");
+  const roundsChoice = waitingRoom.querySelector("#rounds-choice");
+  const customRoundsLabel = waitingRoom.querySelector("#custom-rounds-label");
+  const customRounds = waitingRoom.querySelector("#custom-rounds");
+  const timerChoice = waitingRoom.querySelector("#turn-timer-choice");
+  const settingsButton = waitingRoom.querySelector("#save-match-settings");
   let currentRoom = null;
   let currentPlayerId = null;
   let pendingReady = null;
+  let pendingSettings = false;
+
+  const updateSettingsControlVisibility = () => {
+    const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
+    settingsForm.hidden = !ownPlayer?.isHost;
+  };
+
+  const syncSettingsControls = (settings) => {
+    const rounds = settings.rounds;
+    roundsChoice.value = rounds === null ? "unlimited" : [5, 10, 20, 50].includes(rounds) ? String(rounds) : "custom";
+    customRounds.value = rounds !== null && ![5, 10, 20, 50].includes(rounds) ? String(rounds) : "10";
+    const showCustom = roundsChoice.value === "custom";
+    customRounds.hidden = !showCustom;
+    customRoundsLabel.hidden = !showCustom;
+    timerChoice.value = settings.turnTimerSeconds === null ? "" : String(settings.turnTimerSeconds);
+  };
 
   const updateReadyButton = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
@@ -29,6 +53,12 @@ export function bindWaitingRoom(socket) {
     if (shouldFocus) waitingRoom.focus();
     rosterElement.replaceChildren();
     updateReadyButton();
+    roundsSummary.textContent = room.settings.rounds === null ? "Unlimited" : String(room.settings.rounds);
+    timerSummary.textContent = room.settings.turnTimerSeconds === null ? "No timer" : `${room.settings.turnTimerSeconds} seconds`;
+    updateSettingsControlVisibility();
+    syncSettingsControls(room.settings);
+    settingsButton.disabled = pendingSettings || room.state !== "waiting";
+    settingsButton.textContent = pendingSettings ? "Saving settings…" : "Save settings";
 
     for (const player of room.players) {
       const row = document.createElement("li");
@@ -63,6 +93,29 @@ export function bindWaitingRoom(socket) {
     socket.emit("room:ready:update", { ready: pendingReady });
   });
 
+  roundsChoice.addEventListener("change", () => {
+    const showCustom = roundsChoice.value === "custom";
+    customRounds.hidden = !showCustom;
+    customRoundsLabel.hidden = !showCustom;
+  });
+
+  settingsForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (settingsForm.hidden || pendingSettings || !currentRoom) return;
+    let rounds = roundsChoice.value === "unlimited" ? null :
+      roundsChoice.value === "custom" ? Number(customRounds.value) : Number(roundsChoice.value);
+    if (!(rounds === null || (Number.isInteger(rounds) && rounds >= 1 && rounds <= 1000))) {
+      noticeElement.textContent = "Custom rounds must be a whole number from 1 to 1000.";
+      return;
+    }
+    const turnTimerSeconds = timerChoice.value === "" ? null : Number(timerChoice.value);
+    pendingSettings = true;
+    settingsButton.disabled = true;
+    settingsButton.textContent = "Saving settings…";
+    noticeElement.textContent = "Saving match settings…";
+    socket.emit("room:settings:update", { rounds, turnTimerSeconds });
+  });
+
   socket.on("room:created", ({ room, playerId }) => {
     currentPlayerId = playerId;
     renderRoom(room, `Room ${room.code} created. Share the code to invite another player.`);
@@ -86,10 +139,13 @@ export function bindWaitingRoom(socket) {
 
     const changedReadyPlayer = room.players.find((player) =>
       currentRoom.players.some((previous) => previous.playerId === player.playerId && previous.ready !== player.ready));
+    const settingsChanged = currentRoom.settings.rounds !== room.settings.rounds ||
+      currentRoom.settings.turnTimerSeconds !== room.settings.turnTimerSeconds;
     if (pendingReady !== null) {
       const ownPlayer = room.players.find((player) => player.playerId === currentPlayerId);
       if (ownPlayer?.ready === pendingReady) pendingReady = null;
     }
+    if (pendingSettings && settingsChanged) pendingSettings = false;
 
     let notice = "Room roster updated.";
     if (addedPlayer) notice = `${addedPlayer.displayName} joined the room.`;
@@ -101,13 +157,28 @@ export function bindWaitingRoom(socket) {
       const host = room.players.find((player) => player.isHost);
       notice = `${host?.displayName || "A player"} is now the host.`;
     }
+    else if (settingsChanged) notice = "The host updated match settings.";
     renderRoom(room, notice);
   });
 
+  socket.on("room:settings:updated", ({ room }) => {
+    if (!pendingSettings || !currentRoom || currentRoom.code !== room.code) return;
+    pendingSettings = false;
+    renderRoom(room, "Match settings updated.");
+  });
+
   socket.on("app:error", ({ error }) => {
-    if (pendingReady === null) return;
-    pendingReady = null;
-    updateReadyButton();
-    noticeElement.textContent = error?.message || "Readiness could not be updated. Please try again.";
+    if (pendingReady !== null) {
+      pendingReady = null;
+      updateReadyButton();
+      noticeElement.textContent = error?.message || "Readiness could not be updated. Please try again.";
+      return;
+    }
+    if (pendingSettings) {
+      pendingSettings = false;
+      settingsButton.disabled = currentRoom?.state !== "waiting";
+      settingsButton.textContent = "Save settings";
+      noticeElement.textContent = error?.message || "Match settings could not be updated. Please try again.";
+    }
   });
 }

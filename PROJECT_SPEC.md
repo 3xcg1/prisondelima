@@ -301,6 +301,8 @@ Custom
 
 Unlimited
 
+Custom rounds are a whole number from 1 through 1000. The room snapshot represents unlimited rounds as `rounds: null`.
+
 Optional timer
 
 30
@@ -310,6 +312,8 @@ Optional timer
 90
 
 No timer
+
+The room snapshot represents no timer as `turnTimerSeconds: null`.
 
 ====================================================
 GAMEPLAY
@@ -902,4 +906,3 @@ If you believe a new feature would significantly improve the project:
 - Explain the benefit.
 - Explain the trade-offs.
 - Wait for approval before implementing it.
-

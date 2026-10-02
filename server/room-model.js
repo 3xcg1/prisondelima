@@ -10,6 +10,12 @@ export const ROOM_LIMITS = Object.freeze({
   MAX_ACTIVE_ROOMS: 1_000,
 });
 
+export const MATCH_SETTING_LIMITS = Object.freeze({
+  MIN_CUSTOM_ROUNDS: 1,
+  MAX_CUSTOM_ROUNDS: 1_000,
+  TURN_TIMER_SECONDS: Object.freeze([30, 60, 90]),
+});
+
 const ROOM_STATES = new Set(Object.values(ROOM_STATE));
 const ROOM_TRANSITIONS = new Map([
   [ROOM_STATE.WAITING, new Set([ROOM_STATE.COUNTDOWN])],
@@ -110,8 +116,10 @@ export function assertRoomRecord(room) {
     throw new TypeError("Room host must be a member of the room.");
   }
   if (!room.settings || typeof room.settings !== "object" ||
-      !Number.isFinite(room.settings.rounds) ||
-      !(room.settings.turnTimerSeconds === null || Number.isFinite(room.settings.turnTimerSeconds)) ||
+      !(room.settings.rounds === null || (Number.isInteger(room.settings.rounds) &&
+        room.settings.rounds >= MATCH_SETTING_LIMITS.MIN_CUSTOM_ROUNDS &&
+        room.settings.rounds <= MATCH_SETTING_LIMITS.MAX_CUSTOM_ROUNDS)) ||
+      !(room.settings.turnTimerSeconds === null || MATCH_SETTING_LIMITS.TURN_TIMER_SECONDS.includes(room.settings.turnTimerSeconds)) ||
       !["public", "private"].includes(room.settings.visibility)) {
     throw new TypeError("Room settings are incomplete or invalid.");
   }

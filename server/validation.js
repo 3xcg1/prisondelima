@@ -1,5 +1,6 @@
 import { ValidationError } from "./errors.js";
 import { isValidRoomCode } from "./room-service.js";
+import { MATCH_SETTING_LIMITS } from "./room-model.js";
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -93,11 +94,23 @@ export function validateRoomSettingsUpdate(payload) {
   if (!isPlainObject(payload)) {
     throw new ValidationError("Payload must be an object.");
   }
-  requireExactKeys(payload, ["visibility"]);
-  if (!["public", "private"].includes(payload.visibility)) {
-    throw new ValidationError("visibility must be public or private.", "INVALID_ROOM_SETTING");
+  const keys = Object.keys(payload);
+  if (keys.length === 1 && keys[0] === "visibility") {
+    if (!["public", "private"].includes(payload.visibility)) {
+      throw new ValidationError("visibility must be public or private.", "INVALID_ROOM_SETTING");
+    }
+    return { visibility: payload.visibility };
   }
-  return { visibility: payload.visibility };
+  requireExactKeys(payload, ["rounds", "turnTimerSeconds"]);
+  if (!(payload.rounds === null || (Number.isInteger(payload.rounds) &&
+      payload.rounds >= MATCH_SETTING_LIMITS.MIN_CUSTOM_ROUNDS &&
+      payload.rounds <= MATCH_SETTING_LIMITS.MAX_CUSTOM_ROUNDS))) {
+    throw new ValidationError("rounds must be unlimited or an integer from 1 to 1000.", "INVALID_ROOM_SETTING");
+  }
+  if (!(payload.turnTimerSeconds === null || MATCH_SETTING_LIMITS.TURN_TIMER_SECONDS.includes(payload.turnTimerSeconds))) {
+    throw new ValidationError("turnTimerSeconds must be 30, 60, 90, or null for no timer.", "INVALID_ROOM_SETTING");
+  }
+  return { rounds: payload.rounds, turnTimerSeconds: payload.turnTimerSeconds };
 }
 
 export function validateRoomStartRequest(payload) {
