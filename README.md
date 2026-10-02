@@ -4,7 +4,7 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestones 1 and 2 are complete.** The server supports validated room creation/joining, host-only match settings and start authorization, explicit leave, host migration, synchronized roster/readiness updates, a server-authoritative countdown, and temporary lobby recovery after unexpected disconnects. The lobby shows the confirmed waiting-room state to members.
+**Milestones 1 and 2 are complete.** Rooms support up to 20 players by default (configurable) and require at least three connected, ready players to start. The waiting room provides explicit leave and automatic lobby restoration using a private player reconnect credential. M3 gameplay has not started.
 
 Gameplay, in-match recovery, profiles, AI, and production deployment remain unimplemented. Lobby reconnect uses a private session token and 30-second recovery window; unexpected host disconnect migrates authority to the earliest-joined connected member. The waiting room displays room membership, ready/connection state, match settings, and countdown state from server snapshots. M2 lifecycle and permission edge cases are covered by automated multi-client tests. M3 has not started.
 
@@ -46,6 +46,7 @@ Copy `.env.example` to `.env` for local overrides. Never commit `.env` or creden
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP server port. |
+| `MAX_ROOM_PLAYERS` | `20` | Maximum players per room (3–32). |
 | `NODE_ENV` | `development` | Runtime mode: `development`, `test`, or `production`. |
 | `CLIENT_ORIGIN` | `http://localhost:3000` | Validated browser-origin configuration reserved for the production Socket.IO origin policy. Origin enforcement remains deferred to the production security review. |
 | `SOCKET_PING_INTERVAL_MS` | `25000` | Socket.IO heartbeat interval in milliseconds. |
@@ -60,7 +61,7 @@ Invalid values fail configuration validation safely during startup.
 - `test/application-integration.test.js` covers static serving, the Socket.IO handshake, and multi-client room creation/joining/leaving, host authorization, readiness, settings, countdown, reconnect, and invalid-event cases. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, host promotion, lifecycle, membership removal, and cleanup. `test/milestone2-ui.test.js` covers optional connection-status rendering.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
-The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:resume`, `room:resumed`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, `room:countdown`, `room:countdown:cancelled`, `room:started`, and safe `app:error` responses. An explicit host leave promotes the earliest-joined remaining player; unexpected host disconnect promotes the earliest-joined connected player. The host can configure rounds (5, 10, 20, 50, custom 1–1000, or unlimited) and turn timers (30, 60, 90 seconds, or none); confirmed settings are broadcast to all room members. Only the host can start a room with two connected, ready players; the server broadcasts the 3–2–1 countdown and start transition. Waiting-room recovery uses a rotating private token and a 30-second grace period. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
+The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:resume`, `room:resumed`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, `room:countdown`, `room:countdown:cancelled`, `room:started`, and safe `app:error` responses. Explicit host leave promotes the earliest-joined remaining player; unexpected host disconnect promotes the earliest-joined connected player. The host can configure rounds and turn timers; confirmed settings are broadcast to all room members. Only the host can start a room with at least three connected, ready players; the server broadcasts the 3–2–1 countdown and start transition. Waiting-room recovery uses a rotating private player token and a 30-second grace period. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
 
 ## Verification
 
@@ -78,10 +79,10 @@ The suite starts a temporary local server and verifies:
 - Rejection of invalid configuration.
 - Room-state invariants, capacity, ownership lookup, public serialization, and empty-room cleanup.
 - Collision-aware room creation, server-assigned host identity, and safe room-create errors.
-- Validated room lookup/join, duplicate-name rejection, and full-room rejection.
+- Validated room lookup/join, duplicate-name rejection, 20-player capacity, and 21st-player rejection.
 - Host visibility update succeeds; non-host setting changes and start attempts return `FORBIDDEN`.
-- Explicit guest leave updates the host's roster, clears the leaver's membership, and allows that client to create another room; explicit host leave promotes the remaining player, whose updated host permission is verified.
-- Host and guest ready/unready transitions update both players' states, and every room member receives the same authoritative room snapshot.
+- Explicit guest/host leave updates the remaining roster, clears leaver membership and recovery eligibility, and validates host migration.
+- Independent ready/unready state, minimum-three start gating, and synchronized authoritative snapshots are covered across multiple room members.
 - Home-to-lobby navigation, create/join form validation, and static lobby delivery.
 - Server-authoritative room creation/joining and host/guest success acknowledgements; invalid names/codes, unavailable rooms, and duplicate/full-room errors are rejected by the backend.
 - Every current room member receives the updated public roster when a player joins; remaining members receive the roster on explicit leave. The waiting-room view displays host, ready, and connected flags and membership-change announcements.

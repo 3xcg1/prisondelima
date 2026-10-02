@@ -668,7 +668,8 @@ Ready System
 
 - Ready button
 - Not Ready button
-- Only the host can start, with exactly two connected players and both ready
+- Rooms support 3–20 players by default; the maximum capacity is configurable.
+- Only the host can start, with at least three connected players ready.
 - The server broadcasts one synchronized 3–2–1 pre-match countdown before the match-start transition
 - An explicit leave during countdown cancels it and returns the remaining room to waiting
 

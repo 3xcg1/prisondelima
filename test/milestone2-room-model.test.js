@@ -30,7 +30,8 @@ test("room model defines a bounded waiting room owned by a server-assigned host"
   assert.equal(room.players[0].ready, false);
   assert.deepEqual(room.settings, { rounds: 5, turnTimerSeconds: null, visibility: "private" });
   assert.equal(room.createdAt, 123);
-  assert.equal(ROOM_LIMITS.MAX_PLAYERS, 2);
+  assert.equal(ROOM_LIMITS.MIN_PLAYERS_TO_START, 3);
+  assert.equal(ROOM_LIMITS.DEFAULT_MAX_PLAYERS, 20);
   assert.equal(ROOM_LIMITS.MAX_ACTIVE_ROOMS, 1_000);
 });
 
@@ -71,7 +72,10 @@ test("room lifecycle accepts only the declared states and enforces player capaci
   room.players.push({ playerId: "guest", displayName: "Guest", socketId: "socket-guest", ready: false, joinOrder: 1 });
   assert.equal(assertRoomRecord(room), room);
   room.players.push({ playerId: "third", displayName: "Third", socketId: "socket-third", ready: false, joinOrder: 2 });
-  assert.throws(() => assertRoomRecord(room), /between 1 and 2 players/);
+  for (let i = 3; i < 20; i += 1) room.players.push({ playerId: `p${i}`, displayName: `Player ${i}`, socketId: `s${i}`, ready: false, joinOrder: i });
+  assert.equal(assertRoomRecord(room), room);
+  room.players.push({ playerId: "overflow", displayName: "Overflow", socketId: "s-overflow", ready: false, joinOrder: 20 });
+  assert.throws(() => assertRoomRecord(room), /between 1 and 20 players/);
 
   room.players.splice(1);
   room.hostPlayerId = "missing-player";

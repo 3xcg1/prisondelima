@@ -5,7 +5,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 ## Current status
 
 - **Estimated project completion:** 33% (Milestones 1 and 2 are complete; Milestone 3 and later remain).
-- **Current blockers:** Authoritative gameplay has not started and requires approval to begin the next milestone.
+- **Current blockers:** None for M2. Authoritative gameplay has not started.
 - **Recommended next task:** **M3-01: define authoritative game state and legal transitions (after approval).**
 
 ## Milestone 1 — Application foundation (100% complete)
@@ -31,7 +31,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
 - [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
-## Milestone 2 — Lobby and match setup (100% complete)
+## Milestone 2 — Lobby and match setup (100% complete, including corrective multiplayer revision)
 
 ### Rooms and permissions
 
@@ -49,13 +49,22 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M2-09: Build a synchronised waiting-room roster and connection indicators.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-03, M2-07. Definition of Done: every member sees current players, host marker, ready state, and join/leave notifications. Joins now broadcast authoritative `room:updated` snapshots to room members; explicit leaves keep broadcasting the remaining roster. The waiting room shows name, host/player role, connected state, and current ready state and announces membership/host changes. Unexpected disconnect/reconnect recovery was added in M2-13.
 - [x] **M2-10: Add ready/unready state transitions.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-09. Definition of Done: server persists ready state per member and broadcasts authoritative room state. Any room member may submit a boolean state for their socket while the room is waiting; the server rejects malformed/nonmember/non-waiting requests and broadcasts the updated public room to all members.
 - [x] **M2-11: Add host match-setting controls for rounds and turn timer.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-04, M2-09. Definition of Done: host can select 5/10/20/50/custom/unlimited rounds and 30/60/90/no timer; server validates ranges and syncs values. Custom rounds are bounded to whole numbers 1–1000; `null` represents unlimited rounds or no timer. The host-only update is validated server-side and the authoritative snapshot is broadcast to every member.
-- [x] **M2-12: Gate match start and show a pre-match countdown.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-10, M2-11. Definition of Done: only the host can start with exactly two connected, ready players; the server moves the room through countdown and broadcasts the same 3–2–1 ticks and match-start state to all members. An explicit leave cancels the active countdown and returns remaining members to waiting.
+- [x] **M2-12: Gate match start and show a pre-match countdown.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-10, M2-11. Definition of Done: only the host can start with at least three connected, ready players; the server moves the room through countdown and broadcasts the same 3–2–1 ticks and match-start state to all members. An explicit leave cancels the active countdown and returns remaining members to waiting.
 
 ### Quality and documentation
 
 - [x] **M2-13: Handle lobby reconnect, unexpected disconnect, and stale events.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M2-01 through M2-12. Definition of Done: reconnect restores eligible lobby state; disconnect follows host-migration policy; stale events cannot mutate a departed room. A private, rotating reconnect token restores a waiting-room player for 30 seconds, preserving readiness and settings. Unexpected host disconnect migrates authority to the earliest-joined connected member; disconnect during countdown cancels countdown. After grace expiry, the disconnected member is removed and an empty room closes. In-match recovery remains M3-11.
-- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: automated two-client checks cover codes, full rooms, leave, host migration, readiness, invalid settings, countdown, reconnect expiry boundaries, stale credentials/sockets, and room eligibility. Existing room-flow and recovery checks were retained; M2-14 added disconnected-member expiry/slot reuse, exact grace-window boundary, countdown/in-match join rejection, and stale old-socket checks. Full browser UI testing remains a documented environment limitation; protocol-level two-client integration checks exercise synchronized state.
-- [x] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: host succession uses one room-model policy; lifecycle logs include room state and room/player counts; frontend status rendering safely handles pages without the optional status element; README, TODO, architecture, verification record, and CHANGELOG reflect the final M2 scope. Full suite passes. No performance bottleneck requiring M2-specific optimization was found; in-memory room lookups and snapshots are bounded by the two-player room limit.
+- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: integration checks cover 3–20 players, rejection of player 21, synchronized rosters/readiness, minimum-three start, leave vs unexpected disconnect, 3+ host migration, restoration identity/state/token rotation/expiry, stale credentials/sockets, countdown and in-match protections. Corrective verification passed with 45 automated tests and live 3-client and 21-client Socket.IO checks.
+- [x] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: host succession works with 3+ players; capacity is configurable (default 20); visible explicit leave and per-player reconnect are documented and verified; README, TODO, architecture, verification record, and CHANGELOG match revised M2; tests, syntax, and diff checks pass. Browser click/visual verification could not run because no browser binary is installed; protocol and static UI checks pass.
+
+### Corrective M2 — revised multiplayer acceptance (not M3)
+
+- [x] Replace the two-player room limit with configurable `MAX_ROOM_PLAYERS` (default 20; supported range 3–32).
+- [x] Require at least three connected, ready players to begin the existing countdown; retain waiting rooms below that threshold.
+- [x] Add a visible Leave Room control; intentional departure removes membership immediately and does not enter the reconnect grace period.
+- [x] Automatically resume the same player with its rotating private reconnect token after transport reconnection; preserve player ID, room membership, and retained state without a new join.
+- [x] Verify 3-, 20-, and 21-client cases, synchronized roster/readiness, host migration, explicit leave vs disconnect, restore/expiry/replay rejection, and countdown lifecycle. Evidence is in `docs/milestone-2-room-model-verification.md`.
+- [x] Mark M2 100% complete after the revised acceptance criteria and regression tests passed. M3 remains unstarted.
 
 ## Milestone 3 — Authoritative gameplay (0% complete)
 

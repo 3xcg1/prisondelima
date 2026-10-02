@@ -6,7 +6,9 @@ export const ROOM_STATE = Object.freeze({
 });
 
 export const ROOM_LIMITS = Object.freeze({
-  MAX_PLAYERS: 2,
+  MIN_PLAYERS_TO_START: 3,
+  DEFAULT_MAX_PLAYERS: 20,
+  MAX_CONFIGURED_PLAYERS: 32,
   MAX_ACTIVE_ROOMS: 1_000,
 });
 
@@ -27,7 +29,7 @@ const ROOM_TRANSITIONS = new Map([
  * Build the initial internal room record from server-assigned room and host data.
  * Code generation and client-facing room creation belong to M2-02.
  */
-export function createRoomRecord({ code, host, createdAt = Date.now() }) {
+export function createRoomRecord({ code, host, createdAt = Date.now(), maxPlayers = ROOM_LIMITS.DEFAULT_MAX_PLAYERS }) {
   if (typeof code !== "string" || code.trim().length === 0) {
     throw new TypeError("Room code must be a non-empty string.");
   }
@@ -38,6 +40,9 @@ export function createRoomRecord({ code, host, createdAt = Date.now() }) {
   }
   if (!Number.isFinite(createdAt) || createdAt < 0) {
     throw new TypeError("Room creation time must be a non-negative timestamp.");
+  }
+  if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_PLAYERS_TO_START || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
+    throw new RangeError(`maxPlayers must be between ${ROOM_LIMITS.MIN_PLAYERS_TO_START} and ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS}.`);
   }
 
   const normalizedCode = code.trim().toUpperCase();
@@ -51,6 +56,7 @@ export function createRoomRecord({ code, host, createdAt = Date.now() }) {
 
   return {
     code: normalizedCode,
+    maxPlayers,
     state: ROOM_STATE.WAITING,
     hostPlayerId: player.playerId,
     players: [player],
@@ -93,9 +99,10 @@ export function assertRoomRecord(room) {
   if (!ROOM_STATES.has(room.state)) {
     throw new TypeError("Room record has an unsupported state.");
   }
-  if (!Array.isArray(room.players) || room.players.length === 0 ||
-      room.players.length > ROOM_LIMITS.MAX_PLAYERS) {
-    throw new TypeError(`Room must contain between 1 and ${ROOM_LIMITS.MAX_PLAYERS} players.`);
+  const maxPlayers = room.maxPlayers ?? ROOM_LIMITS.DEFAULT_MAX_PLAYERS;
+  if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_PLAYERS_TO_START || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS ||
+      !Array.isArray(room.players) || room.players.length === 0 || room.players.length > maxPlayers) {
+    throw new TypeError(`Room must contain between 1 and ${maxPlayers} players.`);
   }
   const playerIds = new Set();
   const joinOrders = new Set();
@@ -162,12 +169,17 @@ export class RoomRegistry {
   #rooms = new Map();
   #roomBySocketId = new Map();
   #maxRooms;
+  #maxPlayers;
 
-  constructor({ maxRooms = ROOM_LIMITS.MAX_ACTIVE_ROOMS } = {}) {
+  constructor({ maxRooms = ROOM_LIMITS.MAX_ACTIVE_ROOMS, maxPlayers = ROOM_LIMITS.DEFAULT_MAX_PLAYERS } = {}) {
     if (!Number.isInteger(maxRooms) || maxRooms < 1 || maxRooms > ROOM_LIMITS.MAX_ACTIVE_ROOMS) {
       throw new RangeError(`maxRooms must be between 1 and ${ROOM_LIMITS.MAX_ACTIVE_ROOMS}.`);
     }
     this.#maxRooms = maxRooms;
+    if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_PLAYERS_TO_START || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
+      throw new RangeError(`maxPlayers must be between ${ROOM_LIMITS.MIN_PLAYERS_TO_START} and ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS}.`);
+    }
+    this.#maxPlayers = maxPlayers;
   }
 
   get size() {
@@ -178,8 +190,13 @@ export class RoomRegistry {
     return this.#maxRooms;
   }
 
+  get maxPlayers() { return this.#maxPlayers; }
+
   add(room) {
     assertRoomRecord(room);
+    if (room.maxPlayers !== this.#maxPlayers) {
+      throw new Error("Room capacity must match the registry configuration.");
+    }
     if (this.#rooms.has(room.code)) {
       throw new Error("Room code is already registered.");
     }
@@ -259,7 +276,7 @@ export class RoomRegistry {
   addPlayer(code, player) {
     const room = this.getByCode(code);
     if (!room) throw new Error("Room is not registered.");
-    if (room.players.length >= ROOM_LIMITS.MAX_PLAYERS) throw new Error("Room is full.");
+    if (room.players.length >= room.maxPlayers) throw new Error("Room is full.");
     if (typeof player?.socketId !== "string" || this.#roomBySocketId.has(player.socketId)) {
       throw new Error("A socket can belong to only one registered room.");
     }

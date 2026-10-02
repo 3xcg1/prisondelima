@@ -2,6 +2,8 @@
 
 Verified on 2026-10-01.
 
+> The dated M2-01 through M2-15 records below describe the original two-player revision. The corrective M2 acceptance record at the end supersedes its room-capacity and start-threshold claims. M2 is not complete until that revised checklist passes.
+
 ## Automated checks
 
 `npm test` passed all 25 tests, covering the transport baseline, room model, create/join validation, host authorization, leave/migration, client-side form validation, and ready-state updates. The two-client join integration check verifies both the host and joining client receive the updated roster.
@@ -75,10 +77,31 @@ Automated coverage validates a private exact-shape reconnect token, preserves th
 
 Added regression tests for grace-window boundary behavior, expiry of a disconnected guest while retaining the host, slot reuse after expiry, rejection of new joins during countdown and `in_match`, and denial of readiness/settings actions from the old socket after a member has resumed on a new socket. Existing automated coverage continues to check code generation and validation, full-room rejection, explicit leave and host migration, readiness synchronization, allowed/invalid settings and host permissions, gated start/countdown/cancellation, reconnect-token rotation/replay rejection, and grace expiry. `npm test` passes all 39 tests, including multi-client Socket.IO integration scenarios; `git diff --check` passes.
 
-The environment has no browser binary, so a visual two-browser UI review could not be performed. The existing integration tests connect independent Socket.IO clients and assert that both receive matching authoritative room snapshots. No M2 correctness defect was found by this coverage.
+The environment has no browser binary, so a visual two-browser UI review could not be performed. The original integration tests connect independent Socket.IO clients and assert matching authoritative room snapshots. This conclusion was superseded by the corrective M2 findings below.
 
 ## M2-15 final review
 
 Reviewed the complete M2 room model, services, Socket.IO handlers, browser lobby, tests, TODO, README, architecture, changelog, and verification record. Consolidated host promotion into one room-model helper while retaining connected-only host succession after unexpected disconnect and ordinary earliest-member succession after leave/expiry. The integration suite also checks that a joiner becomes host when the sole host is still disconnected. Room lifecycle logs now carry room state, player count, and active-room count where relevant. The shared connection-status renderer now safely handles pages without `#connection-status`; tests cover both absent and present elements. Renamed the mixed transport/lobby integration test file to `application-integration.test.js` to match its scope.
 
-No M2 correctness regression was found. `npm test` passes the complete suite. `git diff --check` passes. Room lookups and public snapshots remain bounded by the two-player room limit; no M2-specific performance issue was identified. Remaining technical debt is tracked in TODO.md: no lint or CI enforcement, and production Socket.IO origin enforcement/security review remain future work. In-match reconnect/disconnect policy, gameplay state, choices, scores, and match timers are deferred to M3.
+The original review concluded no M2 correctness regression; that conclusion was superseded by the corrective M2 findings below. In-match reconnect/disconnect policy, gameplay state, choices, scores, and match timers remain deferred to M3.
+
+## Corrective M2 multiplayer acceptance — 2026-10-02
+
+The revised contract is 3–20 players by default, with `MAX_ROOM_PLAYERS` configurable from 3 through 32. Starting remains a lobby operation and requires at least three connected, ready players. This work does not add pairing, gameplay, or matchmaking behavior.
+
+### Automated verification
+
+`npm test` passes 45 tests. Coverage includes a synchronized three-player roster, independent ready/unready states across three clients, rejection with fewer than three ready members, start/countdown with three members, 20-player capacity and 21st-player rejection, explicit guest and host leave, 3+ host migration, explicit-leave credential invalidation, unexpected guest/host disconnect restoration, player ID/readiness/settings preservation, duplicate prevention, token rotation and replay rejection, grace expiry, and countdown/in-match lifecycle protections. The lobby static check verifies the visible Leave Room control. `git diff --check` and JavaScript syntax checks pass.
+
+### Live multi-client verification
+
+- Three independent Socket.IO clients joined one room and received identical authoritative three-player snapshots.
+- A guest explicitly left; the remaining members immediately received the reduced roster. The departed player's reconnect credential returned `INVALID_RECONNECT_TOKEN`.
+- The host transport was disconnected unexpectedly. The remaining guest became host, and a fresh client restored the original host player ID with a rotated credential. The room contained no duplicate, and other members received the identical restored snapshot. Replaying the stale token returned `INVALID_RECONNECT_TOKEN`.
+- Twenty clients occupied one room; all 20 received the same final roster. Client 21 received `ROOM_FULL`.
+
+These live checks used independent Socket.IO clients rather than browser tabs. No browser executable is installed in this environment, so clicking the Leave Room button and observing the browser's automatic transport reconnect could not be manually exercised. The visible button markup and its client event wiring were inspected and are covered through the static UI check; the underlying room leave and resume protocol was exercised live and by automated integration tests.
+
+### Remaining scope and technical debt
+
+No M2 functional blocker remains after the automated and live protocol checks. The browser-level visual check is an environment limitation. Existing technical debt remains: process-local room state is lost on server restart, there is no lint/CI command, and production origin enforcement/security review remains future work. M3 gameplay and in-match recovery were not started.

@@ -108,6 +108,7 @@ export function createRoomForSocket({
     code,
     host: { playerId: createId(), displayName, socketId },
     createdAt: now(),
+    maxPlayers: registry.maxPlayers,
   });
   registry.add(room);
   return room;
@@ -126,7 +127,7 @@ export function joinRoomForSocket({ registry, socketId, roomCode, displayName, c
   if (room.state !== ROOM_STATE.WAITING) {
     throw new ValidationError("This room is no longer accepting players.", "ROOM_NOT_JOINABLE");
   }
-  if (room.players.length >= ROOM_LIMITS.MAX_PLAYERS) {
+  if (room.players.length >= room.maxPlayers) {
     throw new ValidationError("This room is full.", "ROOM_FULL");
   }
 
@@ -201,12 +202,12 @@ export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, t
   return room;
 }
 
-/** Start only when the host requests it and both connected players are ready. */
+/** Start only when the host requests it and at least three connected players are ready. */
 export function requestRoomStartForSocket({ registry, socketId }) {
   const room = requireRoomHost(registry, socketId);
-  if (room.state !== ROOM_STATE.WAITING || room.players.length !== ROOM_LIMITS.MAX_PLAYERS ||
-      !room.players.every((player) => player.ready && typeof player.socketId === "string")) {
-    throw new ValidationError("Both players must be ready before the match can start.", "ROOM_NOT_READY");
+  const eligiblePlayers = room.players.filter((player) => player.ready && typeof player.socketId === "string");
+  if (room.state !== ROOM_STATE.WAITING || eligiblePlayers.length < ROOM_LIMITS.MIN_PLAYERS_TO_START) {
+    throw new ValidationError(`At least ${ROOM_LIMITS.MIN_PLAYERS_TO_START} connected players must be ready before the match can start.`, "ROOM_NOT_READY");
   }
   transitionRoomState(room, ROOM_STATE.COUNTDOWN);
   return room;

@@ -7,6 +7,7 @@ export function bindWaitingRoom(socket) {
   const noticeElement = waitingRoom.querySelector("#room-notice");
   const rosterElement = waitingRoom.querySelector("#room-roster");
   const readyButton = waitingRoom.querySelector("#room-ready-toggle");
+  const leaveButton = waitingRoom.querySelector("#room-leave");
   const startButton = waitingRoom.querySelector("#room-start");
   const matchStatus = waitingRoom.querySelector("#match-status");
   const roundsSummary = waitingRoom.querySelector("#room-rounds");
@@ -22,6 +23,7 @@ export function bindWaitingRoom(socket) {
   let pendingReady = null;
   let pendingSettings = false;
   let pendingStart = false;
+  let pendingLeave = false;
   const reconnectStorageKey = "prisoners-dilemma.room-reconnect-token";
   let reconnectToken = null;
   let resumeRequestedSocketId = null;
@@ -78,8 +80,7 @@ export function bindWaitingRoom(socket) {
 
   const updateStartButton = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
-    const canStart = currentRoom?.state === "waiting" && currentRoom.players.length === 2 &&
-      currentRoom.players.every((player) => player.connected && player.ready);
+    const canStart = currentRoom?.state === "waiting" && currentRoom.players.filter((player) => player.connected && player.ready).length >= 3;
     startButton.hidden = !ownPlayer?.isHost;
     startButton.disabled = !canStart || pendingStart;
     startButton.textContent = pendingStart ? "Starting…" : "Start match";
@@ -88,9 +89,9 @@ export function bindWaitingRoom(socket) {
   const updateMatchStatus = (room) => {
     if (room.state === "countdown") matchStatus.textContent = "Match countdown in progress…";
     else if (room.state === "in_match") matchStatus.textContent = "Match started. Gameplay is not available yet.";
-    else if (room.players.length < 2) matchStatus.textContent = "Waiting for another player.";
-    else if (!room.players.every((player) => player.ready && player.connected)) matchStatus.textContent = "Both connected players must be ready to start.";
-    else matchStatus.textContent = "Both players are ready. The host can start the match.";
+    else if (room.players.length < 3) matchStatus.textContent = `Waiting for at least 3 players (${room.players.length} joined).`;
+    else if (room.players.filter((player) => player.ready && player.connected).length < 3) matchStatus.textContent = "At least 3 connected players must be ready to start.";
+    else matchStatus.textContent = "At least 3 players are ready. The host can start the match.";
   };
 
   const renderRoom = (room, notice) => {
@@ -150,6 +151,14 @@ export function bindWaitingRoom(socket) {
     updateStartButton();
     noticeElement.textContent = "Starting the match countdown…";
     socket.emit("room:start", {});
+  });
+
+  leaveButton.addEventListener("click", () => {
+    if (pendingLeave || !currentRoom || !socket.connected) return;
+    pendingLeave = true;
+    leaveButton.disabled = true;
+    noticeElement.textContent = "Leaving room…";
+    socket.emit("room:leave", {});
   });
 
   roundsChoice.addEventListener("change", () => {
@@ -253,10 +262,12 @@ export function bindWaitingRoom(socket) {
   });
 
   socket.on("room:left", () => {
+    pendingLeave = false;
     saveReconnectToken(null);
     currentPlayerId = null;
     currentRoom = null;
     waitingRoom.hidden = true;
+    leaveButton.disabled = false;
   });
 
   socket.on("room:closed", ({ roomCode }) => {
@@ -268,6 +279,12 @@ export function bindWaitingRoom(socket) {
   });
 
   socket.on("app:error", ({ error }) => {
+    if (pendingLeave) {
+      pendingLeave = false;
+      leaveButton.disabled = false;
+      noticeElement.textContent = error?.message || "The room could not be left. Please try again.";
+      return;
+    }
     if (error?.code === "PLAYER_STILL_CONNECTED") {
       if (resumeRetryCount < 12 && reconnectToken) {
         resumeRetryCount += 1;

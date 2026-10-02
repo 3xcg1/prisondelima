@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here.
 
+## Corrective M2 — multiplayer room lifecycle — 2026-10-02
+
+### Changed
+
+- Replaced the two-player lobby cap with configurable `MAX_ROOM_PLAYERS` (default 20, supported range 3–32).
+- Changed the lobby start gate to require at least three connected, ready players.
+- Added a visible Leave Room control and verified intentional departure invalidates restoration eligibility.
+- Kept unexpected disconnect recovery distinct: a private per-player reconnect token restores the same room member, readiness, and identity, then rotates after use.
+- Expanded integration coverage for three-plus member roster/readiness/start flows, capacity and recovery lifecycle.
+
+### Status
+
+- Corrective M2 is complete after 45 passing automated tests and live 3-client/21-client protocol checks. Browser-level visual verification remains an environment limitation. No M3 gameplay was started.
+
 ## Milestone 2 — M2-15 final review — 2026-10-02
 
 ### Changed

@@ -25,7 +25,7 @@ export function createApplication({ config = createConfig(), logger = createLogg
   app.use(createNotFoundHandler());
   app.use(createHttpErrorHandler(logger));
 
-  const roomRegistry = new RoomRegistry();
+  const roomRegistry = new RoomRegistry({ maxPlayers: config.maxRoomPlayers });
   registerSocketHandlers(io, logger, { roomRegistry });
 
   return { app, server, io, config, logger, roomRegistry };
@@ -54,6 +54,7 @@ export function startServer() {
       environment: config.nodeEnv,
       pingIntervalMs: config.socket.pingIntervalMs,
       pingTimeoutMs: config.socket.pingTimeoutMs,
+      maxRoomPlayers: config.maxRoomPlayers,
     });
   });
 

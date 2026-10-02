@@ -6,6 +6,16 @@ const DEFAULT_SOCKET_PING_INTERVAL_MS = 25_000;
 const DEFAULT_SOCKET_PING_TIMEOUT_MS = 20_000;
 const MIN_SOCKET_DURATION_MS = 1_000;
 const MAX_SOCKET_DURATION_MS = 120_000;
+const DEFAULT_MAX_ROOM_PLAYERS = 20;
+const MAX_ROOM_PLAYERS = 32;
+
+function parseMaxRoomPlayers(value) {
+  if (value === undefined || value === "") return DEFAULT_MAX_ROOM_PLAYERS;
+  if (!/^\d+$/.test(value) || Number(value) < 3 || Number(value) > MAX_ROOM_PLAYERS) {
+    throw new ConfigurationError(`MAX_ROOM_PLAYERS must be an integer between 3 and ${MAX_ROOM_PLAYERS}.`);
+  }
+  return Number(value);
+}
 
 function parsePort(value) {
   if (value === undefined || value === "") {
@@ -86,6 +96,7 @@ export function createConfig(environment = process.env) {
   return Object.freeze({
     nodeEnv,
     port: parsePort(environment.PORT),
+    maxRoomPlayers: parseMaxRoomPlayers(environment.MAX_ROOM_PLAYERS),
     clientOrigin: parseClientOrigin(environment.CLIENT_ORIGIN),
     socket: Object.freeze({
       pingIntervalMs: parseSocketDuration(
