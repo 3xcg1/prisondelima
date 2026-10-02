@@ -139,6 +139,21 @@ export function transitionRoomState(room, nextState) {
   return room;
 }
 
+/** Promote the earliest eligible member and report whether host ownership changed. */
+export function promoteRoomHost(room, { connectedOnly = false } = {}) {
+  const currentHost = room.players.find((player) => player.playerId === room.hostPlayerId);
+  if (connectedOnly && currentHost && currentHost.socketId !== null) return false;
+
+  const successor = room.players
+    .filter((player) => player.playerId !== room.hostPlayerId &&
+      (!connectedOnly || player.socketId !== null))
+    .sort((left, right) => left.joinOrder - right.joinOrder)[0];
+  if (!successor) return false;
+
+  room.hostPlayerId = successor.playerId;
+  return true;
+}
+
 /**
  * Process-local registry for trusted server services. It does not generate room codes
  * or handle network events; Socket.IO handlers delegate to services around this model.
@@ -234,12 +249,9 @@ export class RoomRegistry {
       room.players.splice(playerIndex, 1);
       const wasHost = player.playerId === room.hostPlayerId;
       const closed = room.players.length === 0;
-      if (wasHost && !closed) {
-        const successor = [...room.players].sort((left, right) => left.joinOrder - right.joinOrder)[0];
-        room.hostPlayerId = successor.playerId;
-      }
+      const hostChanged = wasHost && !closed && promoteRoomHost(room);
       if (closed) this.#forgetRoom(room);
-      return { room, player, closed, hostChanged: wasHost && !closed };
+      return { room, player, closed, hostChanged };
     }
     return undefined;
   }
@@ -272,14 +284,11 @@ export class RoomRegistry {
     const remainingPlayers = [...room.players];
     const wasHost = player.playerId === room.hostPlayerId;
     const closed = room.players.length === 0;
-    if (wasHost && !closed) {
-      const successor = [...room.players].sort((left, right) => left.joinOrder - right.joinOrder)[0];
-      room.hostPlayerId = successor.playerId;
-    }
+    const hostChanged = wasHost && !closed && promoteRoomHost(room);
     this.#roomBySocketId.delete(socketId);
     if (closed) this.#forgetRoom(room);
 
-    return { room, player, remainingPlayers, closed, hostChanged: wasHost && !closed };
+    return { room, player, remainingPlayers, closed, hostChanged };
   }
 
   /** Delete a room only after its last player has been removed by the owning service. */

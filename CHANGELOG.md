@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-15 final review — 2026-10-02
+
+### Changed
+
+- Centralized host promotion in the room model while preserving the distinct eligible-player rules for connected-only disconnect recovery and ordinary membership removal.
+- Added room state, player count, and active-room count to lifecycle logs where relevant.
+- Made connection-status rendering optional for pages without the shared status element and added UI regression tests.
+- Renamed the mixed transport/lobby integration suite to `application-integration.test.js` and synchronized the README, architecture, TODO, and verification record with M2 completion.
+
+### Status
+
+- M2-01 through M2-15 are complete. The full test suite passes. In-match recovery, gameplay, and all other M3 functionality remain deferred to Milestone 3.
+
 ## Milestone 2 — M2-14 lifecycle and permission coverage — 2026-10-02
 
 ### Added

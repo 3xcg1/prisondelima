@@ -1,12 +1,12 @@
 # Prisoner's Dilemma Engineering Roadmap
 
-This roadmap supersedes the former planning brief while preserving its requirements: work is milestone-by-milestone, existing working code is preserved, every task is independently verifiable, and no later milestone starts without approval. Task status reflects the Milestone 1 audit conducted on 2026-08-07.
+This roadmap supersedes the former planning brief while preserving its requirements: work is milestone-by-milestone, existing working code is preserved, every task is independently verifiable, and no later milestone starts without approval. Task status reflects the latest recorded milestone reviews.
 
 ## Current status
 
-- **Estimated project completion:** 32% (Milestone 1 is complete; M2-01 through M2-14 are implemented; later tasks remain).
-- **Current blockers:** M2-15 final refactoring/review remains.
-- **Recommended next task:** **M2-15: refactor and review lobby performance, logging, and documentation.**
+- **Estimated project completion:** 33% (Milestones 1 and 2 are complete; Milestone 3 and later remain).
+- **Current blockers:** Authoritative gameplay has not started and requires approval to begin the next milestone.
+- **Recommended next task:** **M3-01: define authoritative game state and legal transitions (after approval).**
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -31,7 +31,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
 - [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
-## Milestone 2 — Lobby and match setup (87% complete)
+## Milestone 2 — Lobby and match setup (100% complete)
 
 ### Rooms and permissions
 
@@ -55,7 +55,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 - [x] **M2-13: Handle lobby reconnect, unexpected disconnect, and stale events.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M2-01 through M2-12. Definition of Done: reconnect restores eligible lobby state; disconnect follows host-migration policy; stale events cannot mutate a departed room. A private, rotating reconnect token restores a waiting-room player for 30 seconds, preserving readiness and settings. Unexpected host disconnect migrates authority to the earliest-joined connected member; disconnect during countdown cancels countdown. After grace expiry, the disconnected member is removed and an empty room closes. In-match recovery remains M3-11.
 - [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: automated two-client checks cover codes, full rooms, leave, host migration, readiness, invalid settings, countdown, reconnect expiry boundaries, stale credentials/sockets, and room eligibility. Existing room-flow and recovery checks were retained; M2-14 added disconnected-member expiry/slot reuse, exact grace-window boundary, countdown/in-match join rejection, and stale old-socket checks. Full browser UI testing remains a documented environment limitation; protocol-level two-client integration checks exercise synchronized state.
-- [ ] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: no duplicate room mutation paths remain; room/event metrics are logged; README, TODO, and CHANGELOG are updated.
+- [x] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: host succession uses one room-model policy; lifecycle logs include room state and room/player counts; frontend status rendering safely handles pages without the optional status element; README, TODO, architecture, verification record, and CHANGELOG reflect the final M2 scope. Full suite passes. No performance bottleneck requiring M2-specific optimization was found; in-memory room lookups and snapshots are bounded by the two-player room limit.
 
 ## Milestone 3 — Authoritative gameplay (0% complete)
 
@@ -147,7 +147,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 - [x] **TD-01: Replace ad-hoc `console.log` with structured logging.** Resolved in M1-06 with structured JSON logging for startup, connection, rejection, disconnect, and liveness events.
 - [x] **TD-02: Resolve legacy prototype disposition.** Resolved in M1-09: prototypes are retained unchanged, deprecated from deployment, and documented in `docs/legacy-prototypes.md`.
-- [ ] **TD-03: Remove fragile single-page DOM assumptions as pages are added.** Covered by M2-07 onward. Current impact: `ui.js` assumes `#connection-status` is present.
+- [x] **TD-03: Remove fragile single-page DOM assumptions as pages are added.** Resolved in M2-15: connection-status rendering now safely does nothing when a page does not include `#connection-status`.
 - [ ] **TD-04: Establish test, lint, and review automation.** Partially addressed by M1-11 and M1-13. Current impact: `npm test` and documented review gates exist, but linting and enforced CI/pre-merge automation do not.
 - [x] **TD-05: Improve minimal project documentation.** Resolved in M1-14 with setup, runtime, architecture, environment, verification, workflow, and changelog documentation.
 

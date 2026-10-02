@@ -6,6 +6,7 @@ import {
   RoomRegistry,
   assertRoomRecord,
   createRoomRecord,
+  promoteRoomHost,
   serializePublicRoom,
   transitionRoomState,
 } from "../server/room-model.js";
@@ -141,4 +142,17 @@ test("leaving removes socket membership and promotes the earliest remaining play
   assert.equal(registry.getForSocket("socket-guest"), room);
   assert.equal(registry.size, 1);
   assert.equal(registry.leaveForSocket("socket-host"), undefined);
+});
+
+test("connected-only host promotion waits for a disconnected host and preserves the successor", () => {
+  const room = createRoomRecord({ code: "AB12CD", host: host() });
+  room.players.push({ playerId: "player-guest", displayName: "Guest", socketId: null, ready: false, joinOrder: 1 });
+  assert.equal(promoteRoomHost(room, { connectedOnly: true }), false);
+  assert.equal(room.hostPlayerId, "player-host");
+  room.players[1].socketId = "socket-guest";
+  room.players[0].socketId = null;
+  assert.equal(promoteRoomHost(room, { connectedOnly: true }), true);
+  assert.equal(room.hostPlayerId, "player-guest");
+  assert.equal(promoteRoomHost(room, { connectedOnly: true }), false);
+  assert.equal(room.hostPlayerId, "player-guest");
 });

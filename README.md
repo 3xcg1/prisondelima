@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete; M2-01 through M2-14 are complete.** The server supports validated room creation/joining, host-only match settings and start authorization, explicit leave, host migration, synchronized roster/readiness updates, a server-authoritative countdown, and temporary lobby recovery after unexpected disconnects. The lobby shows the confirmed waiting-room state to members.
+**Milestones 1 and 2 are complete.** The server supports validated room creation/joining, host-only match settings and start authorization, explicit leave, host migration, synchronized roster/readiness updates, a server-authoritative countdown, and temporary lobby recovery after unexpected disconnects. The lobby shows the confirmed waiting-room state to members.
 
-Gameplay, in-match recovery, profiles, AI, and production deployment remain unimplemented. Lobby reconnect uses a private session token and 30-second recovery window; unexpected host disconnect migrates authority to the earliest-joined connected member. The waiting room displays room membership, ready/connection state, match settings, and countdown state from server snapshots. M2 lifecycle and permission edge cases are covered by automated two-client tests; M2-15 final review remains.
+Gameplay, in-match recovery, profiles, AI, and production deployment remain unimplemented. Lobby reconnect uses a private session token and 30-second recovery window; unexpected host disconnect migrates authority to the earliest-joined connected member. The waiting room displays room membership, ready/connection state, match settings, and countdown state from server snapshots. M2 lifecycle and permission edge cases are covered by automated multi-client tests. M3 has not started.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ npm run dev
 | --- | --- |
 | `npm start` | Starts the local Express and Socket.IO server. |
 | `npm run dev` | Starts the server with Node watch mode. |
-| `npm test` | Runs the Node integration and room-model suites for completed M1–M2 tasks. |
+| `npm test` | Runs the application integration, room-model, and UI suites for completed M1–M2 tasks. |
 
 There is no build, lint, or CI command yet. `npm run build` is therefore expected to report that no build script exists.
 
@@ -47,7 +47,7 @@ Copy `.env.example` to `.env` for local overrides. Never commit `.env` or creden
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP server port. |
 | `NODE_ENV` | `development` | Runtime mode: `development`, `test`, or `production`. |
-| `CLIENT_ORIGIN` | `http://localhost:3000` | Validated browser-origin configuration reserved for the production Socket.IO origin policy. Origin enforcement is not implemented in Milestone 1. |
+| `CLIENT_ORIGIN` | `http://localhost:3000` | Validated browser-origin configuration reserved for the production Socket.IO origin policy. Origin enforcement remains deferred to the production security review. |
 | `SOCKET_PING_INTERVAL_MS` | `25000` | Socket.IO heartbeat interval in milliseconds. |
 | `SOCKET_PING_TIMEOUT_MS` | `20000` | Socket.IO heartbeat timeout in milliseconds. |
 
@@ -57,7 +57,7 @@ Invalid values fail configuration validation safely during startup.
 
 - `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, room state, create/join/leave flows, cleanup, and host authorization.
 - `public/` owns the home/lobby pages, create/join forms, waiting-room display, ready controls, client input feedback, and browser connection-status UI. It does not own game or room state.
-- `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining/leaving, host authorization, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, membership removal, and cleanup.
+- `test/application-integration.test.js` covers static serving, the Socket.IO handshake, and multi-client room creation/joining/leaving, host authorization, readiness, settings, countdown, reconnect, and invalid-event cases. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, host promotion, lifecycle, membership removal, and cleanup. `test/milestone2-ui.test.js` covers optional connection-status rendering.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
 The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:resume`, `room:resumed`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, `room:countdown`, `room:countdown:cancelled`, `room:started`, and safe `app:error` responses. An explicit host leave promotes the earliest-joined remaining player; unexpected host disconnect promotes the earliest-joined connected player. The host can configure rounds (5, 10, 20, 50, custom 1–1000, or unlimited) and turn timers (30, 60, 90 seconds, or none); confirmed settings are broadcast to all room members. Only the host can start a room with two connected, ready players; the server broadcasts the 3–2–1 countdown and start transition. Waiting-room recovery uses a rotating private token and a 30-second grace period. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
@@ -86,15 +86,16 @@ The suite starts a temporary local server and verifies:
 - Server-authoritative room creation/joining and host/guest success acknowledgements; invalid names/codes, unavailable rooms, and duplicate/full-room errors are rejected by the backend.
 - Every current room member receives the updated public roster when a player joins; remaining members receive the roster on explicit leave. The waiting-room view displays host, ready, and connected flags and membership-change announcements.
 - Each member may set their own ready state while the room waits; the server broadcasts the resulting room snapshot to all members.
+- Host-only settings and start authorization, countdown synchronization/cancellation, disconnect/reconnect recovery, host migration, expiry, stale credentials/sockets, and room eligibility are covered in the M2 integration and model suites.
 
 Manual browser, reconnect, heartbeat, concurrent-connection, and smoke-performance results are recorded in [Milestone 1 Verification Record](docs/milestone-1-verification.md).
-M2-01 through M2-13 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
+M2-01 through M2-15 checks and review findings are recorded in [Milestone 2 Verification and Final Review](docs/milestone-2-room-model-verification.md).
 
 ## Reconnect and heartbeat behavior
 
 The browser retries a dropped server connection up to five times with bounded backoff and reports its status. Socket.IO heartbeat settings are controlled by the environment variables above; a stale transport produces a structured `socket.liveness_timeout` log entry.
 
-This is transport-level recovery only. Room, player-session, readiness, and game-state recovery are deliberately deferred to Milestone 2 and later.
+Transport reconnection is separate from room recovery. Waiting-room player identity, readiness, and settings can be restored during M2's 30-second lobby grace period. In-match/game-state recovery remains deferred to M3.
 
 ## Legacy prototypes
 
@@ -108,7 +109,7 @@ Use the documented branch, checkpoint, review, and verification rules in [Git Wo
 
 - [Project specification](PROJECT_SPEC.md)
 - [Engineering roadmap](TODO.md)
-- [Milestone 1 architecture](docs/milestone-1-architecture.md)
+- [Architecture and ownership](docs/milestone-1-architecture.md)
 - [Milestone 1 verification](docs/milestone-1-verification.md)
-- [Milestone 2 room-model and creation verification](docs/milestone-2-room-model-verification.md)
+- [Milestone 2 verification and final review](docs/milestone-2-room-model-verification.md)
 - [Changelog](CHANGELOG.md)

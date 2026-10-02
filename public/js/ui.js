@@ -1,6 +1,6 @@
-const statusElement = document.querySelector("#connection-status");
-
 export function showConnectionStatus(message, state = "") {
+  const statusElement = document.querySelector("#connection-status");
+  if (!statusElement) return;
   statusElement.textContent = message;
   statusElement.className = `status${state ? ` status--${state}` : ""}`;
 }

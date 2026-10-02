@@ -565,6 +565,18 @@ test("a room in countdown or in-match state rejects new joins", () => {
   assert.equal(room.players.length, 2);
 });
 
+test("joining a room with a disconnected sole host promotes the connected joiner", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  disconnectRoomMemberForSocket({ registry, socketId: "host-socket", now: () => 100 });
+  assert.equal(room.hostPlayerId, "host-id");
+
+  const joined = joinRoomForSocket({ registry, socketId: "guest-socket", roomCode: room.code, displayName: "Guest", createId: () => "guest-id" });
+  assert.equal(joined.hostPlayerId, "guest-id");
+  assert.equal(joined.players[0].socketId, null);
+  assert.equal(registry.getForSocket("guest-socket"), room);
+});
+
 test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {
   const hostClient = await connectTestSocket(t);
   const guestClient = await connectTestSocket(t);

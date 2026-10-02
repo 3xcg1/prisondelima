@@ -1,5 +1,5 @@
 import { ValidationError } from "./errors.js";
-import { RoomRegistry, serializePublicRoom } from "./room-model.js";
+import { ROOM_STATE, RoomRegistry, serializePublicRoom } from "./room-model.js";
 import {
   createRoomForSocket,
   cancelRoomCountdown,
@@ -30,6 +30,15 @@ import {
 
 const COUNTDOWN_SECONDS = 3;
 
+function roomMetrics(room, registry) {
+  return {
+    roomCode: room.code,
+    state: room.state,
+    playerCount: room.players.length,
+    activeRoomCount: registry.size,
+  };
+}
+
 /** Register current connection and room-lifecycle events; other lobby/game events remain future work. */
 export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegistry() } = {}) {
   const countdownTimers = new Map();
@@ -37,7 +46,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
 
   const broadcastCountdownTick = (roomCode, secondsRemaining) => {
     const room = roomRegistry.getByCode(roomCode);
-    if (!room || room.state !== "countdown") {
+    if (!room || room.state !== ROOM_STATE.COUNTDOWN) {
       countdownTimers.delete(roomCode);
       return;
     }
@@ -51,7 +60,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         const activeRoom = roomRegistry.getByCode(roomCode);
         if (!activeRoom || !completeRoomCountdown(activeRoom)) return;
         const publicRoom = serializePublicRoom(activeRoom);
-        logger.info("room.match_started", { roomCode });
+        logger.info("room.match_started", roomMetrics(activeRoom, roomRegistry));
         io.to(roomCode).emit("room:updated", { room: publicRoom });
         io.to(roomCode).emit("room:started", { room: publicRoom });
       }, 1_000);
@@ -93,9 +102,8 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         const reconnectToken = issueReconnectTokenForSocket({ registry: roomRegistry, socketId: socket.id });
         await socket.join(room.code);
         logger.info("room.created", {
-          roomCode: room.code,
+          ...roomMetrics(room, roomRegistry),
           hostPlayerId: room.hostPlayerId,
-          activeRoomCount: roomRegistry.size,
         });
         socket.emit("room:created", { room: serializePublicRoom(room), playerId: room.hostPlayerId, reconnectToken });
       },
@@ -116,8 +124,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         const reconnectToken = issueReconnectTokenForSocket({ registry: roomRegistry, socketId: socket.id });
         await socket.join(room.code);
         logger.info("room.player_joined", {
-          roomCode: room.code,
-          playerCount: room.players.length,
+          ...roomMetrics(room, roomRegistry),
         });
         io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
         const playerId = room.players.find((player) => player.socketId === socket.id)?.playerId;
@@ -140,7 +147,6 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         if (oldTokenHash) {
           clearTimeout(reconnectTimers.get(oldTokenHash));
           reconnectTimers.delete(oldTokenHash);
-          delete result.player.previousReconnectTokenHash;
         }
         await socket.join(result.room.code);
         const publicRoom = serializePublicRoom(result.room);
@@ -151,7 +157,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           reconnectToken: result.reconnectToken,
         });
         logger.info("room.player_resumed", {
-          roomCode: result.room.code,
+          ...roomMetrics(result.room, roomRegistry),
           playerId: result.player.playerId,
           hostChanged: result.hostChanged,
           hostPlayerId: result.hostChanged ? result.room.hostPlayerId : undefined,
@@ -169,7 +175,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         const roomCode = result.room.code;
         await socket.leave(roomCode);
 
-        if (result.room.state === "countdown") {
+        if (result.room.state === ROOM_STATE.COUNTDOWN) {
           clearTimeout(countdownTimers.get(roomCode));
           countdownTimers.delete(roomCode);
           if (!result.closed) {
@@ -187,12 +193,11 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         }
 
         logger.info("room.player_left", {
-          roomCode,
+          ...roomMetrics(result.room, roomRegistry),
           playerId: result.player.playerId,
           roomClosed: result.closed,
           hostChanged: result.hostChanged,
           hostPlayerId: result.hostChanged ? result.room.hostPlayerId : undefined,
-          activeRoomCount: roomRegistry.size,
         });
         socket.emit("room:left", { roomCode, closed: result.closed });
       },
@@ -211,7 +216,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         });
         const publicRoom = serializePublicRoom(room);
         logger.info("room.player_readiness_updated", {
-          roomCode: room.code,
+          ...roomMetrics(room, roomRegistry),
           playerId: room.players.find((player) => player.socketId === socket.id)?.playerId,
           ready,
         });
@@ -229,7 +234,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           ? updateRoomVisibilityForSocket({ registry: roomRegistry, socketId: socket.id, visibility: settings.visibility })
           : updateRoomMatchSettingsForSocket({ registry: roomRegistry, socketId: socket.id, ...settings });
         logger.info("room.settings_updated", {
-          roomCode: room.code,
+          ...roomMetrics(room, roomRegistry),
           settings,
         });
         const publicRoom = serializePublicRoom(room);
@@ -246,7 +251,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       () => {
         const room = requestRoomStartForSocket({ registry: roomRegistry, socketId: socket.id });
         const publicRoom = serializePublicRoom(room);
-        logger.info("room.countdown_started", { roomCode: room.code, seconds: COUNTDOWN_SECONDS });
+        logger.info("room.countdown_started", { ...roomMetrics(room, roomRegistry), seconds: COUNTDOWN_SECONDS });
         io.to(room.code).emit("room:updated", { room: publicRoom });
         broadcastCountdownTick(room.code, COUNTDOWN_SECONDS);
       },
@@ -269,13 +274,13 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       }
       io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
       logger.info("room.player_disconnected", {
-        roomCode: room.code,
+        ...roomMetrics(room, roomRegistry),
         playerId: player.playerId,
         hostChanged: result.hostChanged,
         hostPlayerId: result.hostChanged ? room.hostPlayerId : undefined,
       });
 
-      if (room.state !== "in_match" && player.reconnectTokenHash) {
+      if (room.state !== ROOM_STATE.IN_MATCH && player.reconnectTokenHash) {
         const reconnectTokenHash = player.reconnectTokenHash;
         const timer = setTimeout(() => {
           reconnectTimers.delete(reconnectTokenHash);
@@ -287,7 +292,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
             io.to(room.code).emit("room:updated", { room: serializePublicRoom(expired.room) });
           }
           logger.info("room.reconnect_window_expired", {
-            roomCode: room.code,
+            ...roomMetrics(expired.room, roomRegistry),
             playerId: expired.player.playerId,
             roomClosed: expired.closed,
             hostChanged: expired.hostChanged,

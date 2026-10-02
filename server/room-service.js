@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
-import { ROOM_LIMITS, ROOM_STATE, createRoomRecord, transitionRoomState } from "./room-model.js";
+import { ROOM_LIMITS, ROOM_STATE, createRoomRecord, promoteRoomHost, transitionRoomState } from "./room-model.js";
 
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -26,16 +26,8 @@ export function disconnectRoomMemberForSocket({ registry, socketId, now = Date.n
   if (!result) return undefined;
   const wasHost = result.player.playerId === result.room.hostPlayerId;
   const countdownCancelled = result.room.state === ROOM_STATE.COUNTDOWN && Boolean(cancelRoomCountdown(result.room));
-  let hostChanged = false;
-  if (wasHost && result.room.state !== ROOM_STATE.IN_MATCH) {
-    const successor = [...result.room.players]
-      .filter((player) => player.socketId !== null)
-      .sort((left, right) => left.joinOrder - right.joinOrder)[0];
-    if (successor) {
-      result.room.hostPlayerId = successor.playerId;
-      hostChanged = true;
-    }
-  }
+  const hostChanged = wasHost && result.room.state !== ROOM_STATE.IN_MATCH &&
+    promoteRoomHost(result.room, { connectedOnly: true });
   return { ...result, wasHost, hostChanged, countdownCancelled };
 }
 
@@ -62,16 +54,8 @@ export function resumeRoomPlayerForSocket({ registry, socketId, reconnectToken, 
   const rebound = registry.resumePlayer(socketId, reconnectTokenHash, hashReconnectToken(replacementToken));
   if (!rebound) throw new ValidationError("This reconnect link is no longer valid.", "INVALID_RECONNECT_TOKEN");
   const currentHost = rebound.room.players.find((player) => player.playerId === rebound.room.hostPlayerId);
-  let hostChanged = false;
-  if (rebound.room.state !== ROOM_STATE.IN_MATCH && currentHost?.socketId === null) {
-    const successor = [...rebound.room.players]
-      .filter((player) => player.socketId !== null)
-      .sort((left, right) => left.joinOrder - right.joinOrder)[0];
-    if (successor) {
-      rebound.room.hostPlayerId = successor.playerId;
-      hostChanged = true;
-    }
-  }
+  const hostChanged = rebound.room.state !== ROOM_STATE.IN_MATCH && currentHost?.socketId === null &&
+    promoteRoomHost(rebound.room, { connectedOnly: true });
   return { ...rebound, hostChanged, reconnectToken: replacementToken, previousReconnectTokenHash: reconnectTokenHash };
 }
 
@@ -160,7 +144,7 @@ export function joinRoomForSocket({ registry, socketId, roomCode, displayName, c
     ready: false,
     joinOrder,
   });
-  if (previousHost?.socketId === null) joinedRoom.hostPlayerId = joinedRoom.players.at(-1).playerId;
+  if (previousHost?.socketId === null) promoteRoomHost(joinedRoom, { connectedOnly: true });
   return joinedRoom;
 }
 

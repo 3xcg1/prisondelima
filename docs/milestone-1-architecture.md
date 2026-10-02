@@ -1,6 +1,6 @@
-# Milestone 1 Architecture and Ownership
+# Architecture and Ownership
 
-This document describes the implemented Milestone 1 baseline. It is intentionally smaller than the eventual project structure in `PROJECT_SPEC.md`; later-milestone services are not created until their owning milestone begins.
+This document describes the implemented Milestone 1 foundation and Milestone 2 lobby. It remains smaller than the eventual project structure in `PROJECT_SPEC.md`; gameplay and later-milestone services are not created until their owning milestone begins.
 
 ## Current structure
 
@@ -20,12 +20,15 @@ prison_dilemma/
 │   ├── index.html
 │   ├── lobby.html
 │   └── js/
+│       ├── lobby.js
 │       ├── main.js
 │       ├── network.js
+│       ├── waiting-room.js
 │       └── ui.js
 ├── test/
-│   ├── milestone1.test.js
-│   └── milestone2-room-model.test.js
+│   ├── application-integration.test.js
+│   ├── milestone2-room-model.test.js
+│   └── milestone2-ui.test.js
 ├── docs/
 │   ├── git-workflow.md
 │   ├── legacy-prototypes.md
@@ -55,7 +58,7 @@ The browser owns presentation and transport feedback only. It must not decide ga
 | `public/js/lobby.js` | Validates form input locally, emits the existing create/join events, and renders pending, success, and safe server-error feedback. It does not own room state. |
 | `public/js/waiting-room.js` | Renders server-provided room snapshots, roster status, host match settings, join/leave/host-change announcements, readiness controls, and lobby resume state. It stores only the private reconnect token in tab-scoped session storage. |
 | `public/js/network.js` | Creates the Socket.IO client with the bounded reconnect policy. It supplies Socket.IO a mutable copy of immutable local defaults. |
-| `public/js/ui.js` | Renders connection and reconnect status to the current page. |
+| `public/js/ui.js` | Renders connection and reconnect status when the current page provides a status element; otherwise it safely does nothing. |
 
 ### Current browser lifecycle
 
@@ -78,8 +81,8 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | `server/validation.js` | Shared wrapper for client-originated Socket.IO events and the current `connection:ack` payload validator. |
 | `server/errors.js` | Shared application/validation/configuration errors, safe client error representation, HTTP 404 handler, and HTTP error middleware. |
 | `server/logger.js` | JSON structured-log factory and severity methods. |
-| `server/room-model.js` | M2-01 in-memory room record, bounded registry, socket membership index, legal lifecycle transition guard, player-add and empty-room cleanup primitives, and serialisable public-state projection. It does not register network events or generate room codes. |
-| `server/room-service.js` | Generates unique room codes with Node crypto, creates/registers server-owned rooms, validates room-code lookup results, adds players to open rooms, and authorizes host-only operations from socket membership. |
+| `server/room-model.js` | In-memory room record, bounded registry, socket membership index, legal lifecycle transition guard, centralized host-promotion policy, membership and cleanup primitives, and serialisable public-state projection. It does not register network events or generate room codes. |
+| `server/room-service.js` | Generates unique room codes with Node crypto; creates, joins, and removes server-owned memberships; handles leave/disconnect/resume policies; and authorizes readiness, settings, and start operations from socket membership. |
 
 ### Current Socket.IO contract
 
@@ -115,19 +118,19 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Server → client | `room:countdown:cancelled` | `{ room }` returns remaining members to waiting if someone explicitly leaves during countdown. | `server/socket.js` + `server/room-service.js` |
 | Server → client | `app:error` for host-only/recovery operations | Non-host or stale sockets receive stable authorization errors; resume errors include `PLAYER_STILL_CONNECTED`, `INVALID_RECONNECT_TOKEN`, `RECONNECT_WINDOW_EXPIRED`, and `ROOM_NOT_RESUMABLE`. Other codes include `INVALID_ROOM_SETTING`, `ROOM_NOT_EDITABLE`, and `ROOM_NOT_READY`. | `server/validation.js` + `server/room-service.js` |
 
-Socket.IO configuration applies the validated ping interval and ping timeout. A `ping timeout` is logged as `socket.liveness_timeout`, then as a normal disconnect. The server makes no room or session recovery decision at this stage.
+Socket.IO configuration applies the validated ping interval and ping timeout. A `ping timeout` is logged as `socket.liveness_timeout` and delivered to the normal disconnect handler, where M2 room recovery policy marks the player disconnected, migrates host authority when needed, and starts the grace timer. In-match recovery remains deferred to M3.
 
 ## Cross-cutting ownership
 
 - **Configuration:** `.env.example` documents the non-secret configuration contract; `server/config.js` validates it. Heartbeat settings are active; `CLIENT_ORIGIN` is validated but origin enforcement is deferred. Feature modules must consume configuration rather than read `process.env` directly.
 - **Validation:** Every future client-originated Socket.IO event must be registered through `registerValidatedHandler` with an event-specific validator before it changes server state.
 - **Errors:** `server/errors.js` controls HTTP-safe errors. `server/validation.js` converts rejected socket payloads into safe `app:error` events. Stack traces and internal values are not sent to clients.
-- **Logging:** `server/logger.js` owns structured JSON records. Server, connection, disconnect, rejected-event, and liveness events include the relevant safe context.
+- **Logging:** `server/logger.js` owns structured JSON records. Server, connection, rejected-event, liveness, and room lifecycle events include safe room state/player counts and active-room counts where relevant.
 - **Static serving:** Express serves `public/` only. It does not expose root-level prototypes.
 
 ## Test structure (`test/`)
 
-`test/milestone1.test.js` uses the Node built-in test runner and the installed `socket.io-client`. It starts the existing server on a temporary loopback port and covers M1 transport behavior plus M2 room creation/joining, including invalid and full-room cases. `test/milestone2-room-model.test.js` covers internal room state and registry invariants.
+`test/application-integration.test.js` uses the Node built-in test runner and installed `socket.io-client`. It starts the server on a temporary loopback port and covers M1 transport behavior plus M2 room protocol integration. `test/milestone2-room-model.test.js` covers internal room state, host promotion, and registry invariants; `test/milestone2-ui.test.js` covers the optional connection-status element.
 
 The integration suite covers:
 
@@ -146,22 +149,22 @@ The root-level prototypes are preserved source files, not runtime dependencies o
 
 | Milestone | Components intentionally not yet implemented |
 | --- | --- |
-| M2 — Lobby | M2-01 through M2-14 provide the room model, create/join/leave/resume events, cleanup, host migration, host authorization, home/lobby navigation, create/join forms, waiting-room roster/readiness, host match settings, ready-gated countdown, lobby reconnect recovery, and lifecycle/permission edge-case coverage. Remaining work: M2-15 final review. Owners remain the room service/model and lobby UI. |
+| M2 — Lobby | M2-01 through M2-15 are complete: the room model and lifecycle protocol, lobby UI, readiness/settings/countdown, reconnect recovery, edge-case coverage, and final review. In-match recovery and gameplay remain in M3. |
 | M3 — Gameplay | Authoritative game state machine, payoff engine, choice secrecy, reveal, scores, timers, match history, anti-cheat checks, and in-match recovery. Likely owners: future `gameEngine` module and game UI. |
 | M4 — Profiles | SQLite schema/migrations, profile identity, avatars, persisted history, statistics, behaviour analysis, and achievements. Likely owners: future database, statistics, and achievements modules. |
 | M5 — AI | Strategy interface, individual AI strategies, AI match modes, and AI-statistics integration. Likely owner: future `ai` module. |
 | M6 — Product and deployment | Responsive/UI polish, themes, sound, accessibility, production performance/security review, and Render deployment configuration. |
 
-## Milestone 2 room model (M2-01 implemented)
+## Milestone 2 room model and lifecycle
 
-Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed by normalized room code and a second index from active socket ID to room code. Trusted server services own room mutation; socket handlers validate requests and call those services rather than accepting client room objects. `room:create` uses six characters from a 32-character alphabet that excludes ambiguous `I` and `O`; Node's cryptographic `randomInt` selects each character uniformly, and generation retries up to five times if a code is already present.
+Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed by normalized room code and a second index from active socket ID to room code. The room model owns registry and membership primitives, services coordinate room policy, and socket handlers validate requests rather than accepting client room objects. `room:create` uses six characters from a 32-character alphabet that excludes ambiguous `I` and `O`; Node's cryptographic `randomInt` selects each character uniformly, and generation retries up to five times if a code is already present.
 
 `createRoomRecord` creates the initial internal record from server-assigned code and host data. An internal room contains:
 
 - `code`: unique uppercase room code.
 - `state`: `waiting`, `countdown`, or `in_match`; deleting the room is its closed state.
 - `hostPlayerId`: server-assigned ID of the current host.
-- `players`: at most two records with `playerId`, normalized display name, `socketId`, `ready`, and monotonically increasing `joinOrder`.
+- `players`: at most two records with `playerId`, normalized display name, `socketId`, `ready`, and monotonically increasing `joinOrder`. Recovery adds private reconnect-token hashes and a disconnect timestamp; these fields are omitted from public snapshots.
 - `settings`: round count, turn-timer choice, and visibility, initialized by `createRoomRecord`.
 - `createdAt`: server timestamp used for diagnostics and lifecycle decisions.
 
@@ -171,6 +174,6 @@ The two-player capacity follows the game's pairwise Prisoner's Dilemma format. `
 
 Room mutation rules: a room starts in `waiting`; only the host may change settings or request a start; transition to `countdown` requires exactly two connected, ready players. The server broadcasts countdown ticks 3, 2, and 1, then transitions the room to `in_match` and broadcasts `room:started`. An explicit leave during countdown cancels the timer and returns any remaining member to `waiting`. Unexpected lobby disconnect retains the player and readiness for 30 seconds and marks the player disconnected. A disconnected host is replaced by the earliest-joined connected player; host authority does not move back when the prior host resumes. `room:resume` is authorized by a private, rotating token, rebinds a fresh socket, and broadcasts the restored state. At grace expiry the disconnected member is removed and an empty room is deleted. Stale sockets/tokens cannot mutate or reclaim a room. In-match recovery and disconnect policy remain M3 work.
 
-The room model is connected to creation, joining, M2-04 host authorization, M2-05 explicit leave, M2-06 host migration, M2-09 roster synchronization, M2-10 readiness, M2-11 host match settings, M2-12 start gating/countdown, and M2-13 lobby recovery. Rebinding after transition to `in_match` remains gameplay recovery work.
+The room model and lobby are covered through M2-15, including creation, joining, M2-04 host authorization, M2-05 explicit leave, M2-06 host migration, M2-09 roster synchronization, M2-10 readiness, M2-11 host match settings, M2-12 start gating/countdown, and M2-13 lobby recovery. Rebinding after transition to `in_match` remains gameplay recovery work.
 
 Creating placeholders for these modules now would be premature. They should be introduced with their milestone, test coverage, and documented event/state contracts.

@@ -1,4 +1,4 @@
-# Milestone 2 Room Model and Creation Verification
+# Milestone 2 Verification and Final Review
 
 Verified on 2026-10-01.
 
@@ -75,4 +75,10 @@ Automated coverage validates a private exact-shape reconnect token, preserves th
 
 Added regression tests for grace-window boundary behavior, expiry of a disconnected guest while retaining the host, slot reuse after expiry, rejection of new joins during countdown and `in_match`, and denial of readiness/settings actions from the old socket after a member has resumed on a new socket. Existing automated coverage continues to check code generation and validation, full-room rejection, explicit leave and host migration, readiness synchronization, allowed/invalid settings and host permissions, gated start/countdown/cancellation, reconnect-token rotation/replay rejection, and grace expiry. `npm test` passes all 39 tests, including multi-client Socket.IO integration scenarios; `git diff --check` passes.
 
-The environment has no browser binary, so a visual two-browser UI review could not be performed. The existing integration tests connect independent Socket.IO clients and assert that both receive matching authoritative room snapshots. No M2 correctness defect was found by this coverage. M2-15 final review remains; in-match recovery remains M3 work.
+The environment has no browser binary, so a visual two-browser UI review could not be performed. The existing integration tests connect independent Socket.IO clients and assert that both receive matching authoritative room snapshots. No M2 correctness defect was found by this coverage.
+
+## M2-15 final review
+
+Reviewed the complete M2 room model, services, Socket.IO handlers, browser lobby, tests, TODO, README, architecture, changelog, and verification record. Consolidated host promotion into one room-model helper while retaining connected-only host succession after unexpected disconnect and ordinary earliest-member succession after leave/expiry. The integration suite also checks that a joiner becomes host when the sole host is still disconnected. Room lifecycle logs now carry room state, player count, and active-room count where relevant. The shared connection-status renderer now safely handles pages without `#connection-status`; tests cover both absent and present elements. Renamed the mixed transport/lobby integration test file to `application-integration.test.js` to match its scope.
+
+No M2 correctness regression was found. `npm test` passes the complete suite. `git diff --check` passes. Room lookups and public snapshots remain bounded by the two-player room limit; no M2-specific performance issue was identified. Remaining technical debt is tracked in TODO.md: no lint or CI enforcement, and production Socket.IO origin enforcement/security review remain future work. In-match reconnect/disconnect policy, gameplay state, choices, scores, and match timers are deferred to M3.
