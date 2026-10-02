@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-06 host migration — 2026-10-02
+
+### Added
+
+- Explicit host departure promotes the remaining member with the lowest `joinOrder`.
+- The updated public roster announces the new host; an empty room is removed.
+- Added room-model and two-client integration coverage for host migration and the successor's host permissions.
+
+### Status
+
+- M2-06 is implemented and verified. Unexpected disconnect and reconnect recovery remain M2-13.
+
+## Milestone 2 — M2-05 explicit room leave — 2026-10-01
+
+### Added
+
+- Added validated `room:leave` with socket-index based membership resolution, authoritative roster updates, and cleanup of Socket.IO room membership.
+- Non-host departure updates remaining members; host migration was subsequently implemented in M2-06.
+- Added tests for leave acknowledgements, stable not-in-room errors, room closure, and reuse of departed sockets.
+
+### Status
+
+- M2-05 is implemented and verified. Unexpected disconnect cleanup remains M2-13.
+
 ## Milestone 2 — Lobby and match setup — M2-01 — 2026-10-01
 
 ### Added

@@ -4,7 +4,7 @@ Verified on 2026-10-01.
 
 ## Automated checks
 
-`npm test` passed all 18 tests: the 4 Milestone 1 baseline integration tests, 6 M2-01 room-model tests, 4 M2-02 code-generation/service/socket tests, 2 M2-03 lookup/join tests, and 2 M2-04 host authorization tests. The room-model tests cover initial state and limits, public serialization, allowed lifecycle states and transitions, capacity and host membership, registry bounds and socket ownership, and empty-room cleanup.
+`npm test` passed all 21 tests: the 4 Milestone 1 baseline integration tests, 7 M2-01 room-model tests, 4 M2-02 code-generation/service/socket tests, 2 M2-03 lookup/join tests, 2 M2-04 host authorization tests, and 2 M2-05 leave/cleanup tests. The model suite covers initial state and limits, public serialization, lifecycle, capacity and host membership, registry bounds and socket ownership, and removal of membership on leave.
 
 ## Manual room-model smoke check
 
@@ -32,3 +32,11 @@ Started the app with `npm start` and connected two independent Socket.IO clients
 ## M2-04 two-client host authorization check
 
 Started the app with `npm start`, created a room from client 1, and joined from client 2. Client 1 changed visibility to `public` and received `room:settings:updated`. Client 2's valid visibility update and `room:start` attempt both returned `FORBIDDEN`. Client 1's start attempt returned `ROOM_NOT_READY` because readiness/countdown behavior is not implemented yet. Result: passed. Both clients were disconnected and the development server was stopped.
+
+## M2-05 two-client leave check
+
+Started the app with `npm start`, connected two independent Socket.IO clients, and had client 1 create a room and client 2 join it. Client 2 emitted `room:leave` with `{}` and received `room:left` with `closed: false`; client 1 received `room:updated` showing only the host. Client 2 then successfully created a fresh room, confirming its old socket membership was cleared. Result: passed.
+
+## M2-06 two-client host migration check
+
+Started the app with `npm start` and connected two independent Socket.IO clients. Client 1 created a room, client 2 joined, and client 1 explicitly left. Client 2 received `room:updated` showing itself as host and successfully changed room visibility, confirming the migrated host permission. Client 1 received `room:left` with `closed: false`. Result: passed. Unexpected disconnect and reconnect recovery remain M2-13.

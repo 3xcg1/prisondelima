@@ -3,6 +3,7 @@ import { RoomRegistry, serializePublicRoom } from "./room-model.js";
 import {
   createRoomForSocket,
   joinRoomForSocket,
+  leaveRoomForSocket,
   requestRoomStartForSocket,
   updateRoomVisibilityForSocket,
 } from "./room-service.js";
@@ -11,11 +12,12 @@ import {
   validateConnectionAcknowledgement,
   validateRoomCreate,
   validateRoomJoin,
+  validateRoomLeave,
   validateRoomSettingsUpdate,
   validateRoomStartRequest,
 } from "./validation.js";
 
-/** Register current connection events and M2 room creation; other room/game events remain future work. */
+/** Register current connection and room-lifecycle events; other lobby/game events remain future work. */
 export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegistry() } = {}) {
   io.on("connection", (socket) => {
     logger.info("socket.connected", { socketId: socket.id });
@@ -39,12 +41,13 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       socket,
       "room:create",
       validateRoomCreate,
-      ({ displayName }) => {
+      async ({ displayName }) => {
         const room = createRoomForSocket({
           registry: roomRegistry,
           socketId: socket.id,
           displayName,
         });
+        await socket.join(room.code);
         logger.info("room.created", {
           roomCode: room.code,
           hostPlayerId: room.hostPlayerId,
@@ -59,18 +62,47 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       socket,
       "room:join",
       validateRoomJoin,
-      ({ roomCode, displayName }) => {
+      async ({ roomCode, displayName }) => {
         const room = joinRoomForSocket({
           registry: roomRegistry,
           socketId: socket.id,
           roomCode,
           displayName,
         });
+        await socket.join(room.code);
         logger.info("room.player_joined", {
           roomCode: room.code,
           playerCount: room.players.length,
         });
         socket.emit("room:joined", { room: serializePublicRoom(room) });
+      },
+      logger,
+    );
+
+    registerValidatedHandler(
+      socket,
+      "room:leave",
+      validateRoomLeave,
+      async () => {
+        const result = leaveRoomForSocket({ registry: roomRegistry, socketId: socket.id });
+        const roomCode = result.room.code;
+        await socket.leave(roomCode);
+
+        if (result.closed) {
+          io.to(roomCode).emit("room:closed", { roomCode, reason: "empty" });
+        } else {
+          io.to(roomCode).emit("room:updated", { room: serializePublicRoom(result.room) });
+        }
+
+        logger.info("room.player_left", {
+          roomCode,
+          playerId: result.player.playerId,
+          roomClosed: result.closed,
+          hostChanged: result.hostChanged,
+          hostPlayerId: result.hostChanged ? result.room.hostPlayerId : undefined,
+          activeRoomCount: roomRegistry.size,
+        });
+        socket.emit("room:left", { roomCode, closed: result.closed });
       },
       logger,
     );

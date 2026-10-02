@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete; M2-01 through M2-04 are complete.** The server has validated room creation/joining and enforces host-only visibility updates and start requests using server-side socket membership.
+**Milestone 1 is complete; M2-01 through M2-06 are complete.** The server supports validated room creation/joining, host-only settings/start authorization, explicit leave, host migration, roster updates, and room cleanup.
 
-Lobby synchronization/broadcasts, leaving, host migration, ready controls, round/timer settings, countdown, the lobby UI, gameplay, profiles, AI, and production deployment remain unimplemented. They begin only in their planned tasks and after approval.
+Ready controls, round/timer settings, countdown, the lobby UI, gameplay, profiles, AI, and production deployment remain unimplemented. When a host explicitly leaves, the earliest-joined remaining player becomes host and receives an updated roster. Unexpected disconnect cleanup and reconnect recovery remain M2-13.
 
 ## Requirements
 
@@ -55,12 +55,12 @@ Invalid values fail configuration validation safely during startup.
 
 ## Architecture
 
-- `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, room state, create/join flows, and host authorization.
+- `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, room state, create/join/leave flows, cleanup, and host authorization.
 - `public/` owns the browser connection-status UI and reconnect feedback. It does not own game or room state.
-- `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining, host authorization, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, and empty-room cleanup.
+- `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining/leaving, host authorization, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, membership removal, and cleanup.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
-The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:settings:update`, `room:settings:updated`, `room:start`, and safe `app:error` responses. Start requests remain blocked until readiness and countdown are implemented. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
+The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:leave`, `room:left`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, and safe `app:error` responses. An explicit host leave promotes the earliest-joined remaining player; the `room:updated` roster identifies the successor. Start requests remain blocked until readiness and countdown are implemented. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
 
 ## Verification
 
@@ -80,9 +80,10 @@ The suite starts a temporary local server and verifies:
 - Collision-aware room creation, server-assigned host identity, and safe room-create errors.
 - Validated room lookup/join, duplicate-name rejection, and full-room rejection.
 - Host visibility update succeeds; non-host setting changes and start attempts return `FORBIDDEN`.
+- Explicit guest leave updates the host's roster, clears the leaver's membership, and allows that client to create another room; explicit host leave promotes the remaining player, whose updated host permission is verified.
 
 Manual browser, reconnect, heartbeat, concurrent-connection, and smoke-performance results are recorded in [Milestone 1 Verification Record](docs/milestone-1-verification.md).
-M2-01 through M2-04 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
+M2-01 through M2-06 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
 
 ## Reconnect and heartbeat behavior
 

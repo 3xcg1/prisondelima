@@ -118,3 +118,27 @@ test("empty-room cleanup removes its room and membership indexes but preserves n
   assert.equal(registry.getForSocket("socket-host"), undefined);
   assert.equal(registry.removeEmpty(room.code), false);
 });
+
+test("leaving removes socket membership and promotes the earliest remaining player when host leaves", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomRecord({ code: "AB12CD", host: host() });
+  registry.add(room);
+  registry.addPlayer(room.code, {
+    playerId: "player-guest",
+    displayName: "Guest",
+    socketId: "socket-guest",
+    ready: false,
+    joinOrder: 1,
+  });
+
+  const hostLeave = registry.leaveForSocket("socket-host");
+  assert.equal(hostLeave.closed, false);
+  assert.equal(hostLeave.hostChanged, true);
+  assert.equal(hostLeave.room.hostPlayerId, "player-guest");
+  assert.equal(hostLeave.remainingPlayers.length, 1);
+  assert.equal(registry.getByCode(room.code), room);
+  assert.equal(registry.getForSocket("socket-host"), undefined);
+  assert.equal(registry.getForSocket("socket-guest"), room);
+  assert.equal(registry.size, 1);
+  assert.equal(registry.leaveForSocket("socket-host"), undefined);
+});

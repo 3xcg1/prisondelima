@@ -4,9 +4,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 21% (Milestone 1 is complete; M2-01 through M2-04 are implemented; later tasks remain).
-- **Current blockers:** No current blockers. Creation, joining, and initial host authorization work over Socket.IO; readiness/countdown and remaining lobby flows are unimplemented.
-- **Recommended next task:** **M2-05: implement explicit leave-room and cleanup behavior.**
+- **Estimated project completion:** 24% (Milestone 1 is complete; M2-01 through M2-06 are implemented; later tasks remain).
+- **Current blockers:** No implementation blockers for completed tasks. Readiness/countdown and remaining lobby flows are unimplemented.
+- **Recommended next task:** **M2-07: create the lobby page and navigation entry points.**
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -31,7 +31,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
 - [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
-## Milestone 2 — Lobby and match setup (27% complete)
+## Milestone 2 — Lobby and match setup (40% complete)
 
 ### Rooms and permissions
 
@@ -39,8 +39,8 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M2-02: Add validated room-code generation and room creation.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01. Definition of Done: a client creates one room, receives a collision-resistant code, and becomes host only through server authority. Implemented by `room:create` in `server/socket.js` and `server/room-service.js`; contract documented in `docs/milestone-1-architecture.md`.
 - [x] **M2-03: Add validated room lookup and joining.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M2-01, M2-02. Definition of Done: valid joins succeed; nonexistent, full, malformed, and duplicate joins receive stable errors. Implemented by `room:join` in `server/socket.js`, validation in `server/validation.js`, and server-owned membership in `server/room-service.js` / `server/room-model.js`.
 - [x] **M2-04: Enforce room permissions for host-only operations.** Priority: Critical. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01 through M2-03. Definition of Done: server rejects non-host setting changes and start attempts; permission tests pass. Implemented by socket-derived host authorization in `server/room-service.js`; `room:settings:update` and `room:start` contracts are in `docs/milestone-1-architecture.md`. Start countdown remains M2-12.
-- [ ] **M2-05: Implement explicit leave-room and cleanup behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-03. Definition of Done: leaving updates all members, removes empty rooms, and prevents stale membership.
-- [ ] **M2-06: Implement host migration on leave or disconnect.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-05, M1-08. Definition of Done: a deterministic successor is announced, or the room closes under documented rules.
+- [x] **M2-05: Implement explicit leave-room and cleanup behavior.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-01, M2-03. Definition of Done: leaving updates all members, removes empty rooms, and prevents stale membership. Implemented as validated `room:leave`; departures broadcast `room:updated`, empty rooms are removed, and departed sockets can join/create again. Verified by model and two-client integration checks.
+- [x] **M2-06: Implement host migration policy for explicit leave.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-05, M1-08. Definition of Done: a deterministic successor is announced, or the room closes under documented rules. On explicit host leave, the remaining member with the lowest `joinOrder` becomes host; an empty room is removed. `room:updated` announces the new host via the public roster. Unexpected disconnect and reconnect recovery remain M2-13.
 
 ### Lobby UI and setup
 

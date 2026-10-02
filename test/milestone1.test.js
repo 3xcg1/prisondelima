@@ -366,6 +366,63 @@ test("host can update a room setting while non-host updates and start attempts a
   assert.equal(updatedRoom.state, "waiting");
 });
 
+test("guest can explicitly leave and remaining members receive the updated roster", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await joinedEvent;
+
+  const rosterUpdate = waitForEvent(hostClient.socket, "room:updated");
+  const leftEvent = waitForEvent(guestClient.socket, "room:left");
+  guestClient.socket.emit("room:leave", {});
+  const [{ room: updatedRoom }] = await rosterUpdate;
+  assert.deepEqual(updatedRoom.players.map(({ displayName }) => displayName), ["Host"]);
+  assert.equal(updatedRoom.players[0].isHost, true);
+  assert.deepEqual((await leftEvent)[0], { roomCode: createdRoom.code, closed: false });
+
+  const notInRoom = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:leave", {});
+  assert.equal((await notInRoom)[0].error.code, "NOT_IN_ROOM");
+
+  const rejoinedByFreshRoom = waitForEvent(guestClient.socket, "room:created");
+  guestClient.socket.emit("room:create", { displayName: "Guest again" });
+  assert.notEqual((await rejoinedByFreshRoom)[0].room.code, createdRoom.code);
+});
+
+test("explicit host leave promotes the remaining player and announces the updated host", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await joinedEvent;
+
+  const rosterUpdate = waitForEvent(guestClient.socket, "room:updated");
+  const leftEvent = waitForEvent(hostClient.socket, "room:left");
+  hostClient.socket.emit("room:leave", {});
+  const [{ room: migratedRoom }] = await rosterUpdate;
+  assert.deepEqual(migratedRoom.players.map(({ displayName, isHost }) => ({ displayName, isHost })), [
+    { displayName: "Guest", isHost: true },
+  ]);
+  assert.equal(migratedRoom.hostPlayerId, migratedRoom.players[0].playerId);
+  assert.deepEqual((await leftEvent)[0], { roomCode: createdRoom.code, closed: false });
+
+  const settingsUpdated = waitForEvent(guestClient.socket, "room:settings:updated");
+  guestClient.socket.emit("room:settings:update", { visibility: "public" });
+  assert.equal((await settingsUpdated)[0].room.settings.visibility, "public");
+
+  const departedHostCreatesRoom = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Former host" });
+  assert.notEqual((await departedHostCreatesRoom)[0].room.code, createdRoom.code);
+});
+
 test("rejects invalid configuration", () => {
   assert.throws(
     () => createConfig({ PORT: "not-a-port" }),

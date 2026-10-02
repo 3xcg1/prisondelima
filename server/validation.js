@@ -107,3 +107,11 @@ export function validateRoomStartRequest(payload) {
   requireExactKeys(payload, []);
   return {};
 }
+
+export function validateRoomLeave(payload) {
+  if (!isPlainObject(payload)) {
+    throw new ValidationError("Payload must be an object.");
+  }
+  requireExactKeys(payload, []);
+  return {};
+}

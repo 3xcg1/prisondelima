@@ -199,15 +199,45 @@ export class RoomRegistry {
     return room;
   }
 
+  leaveForSocket(socketId) {
+    const room = this.getForSocket(socketId);
+    if (!room) return undefined;
+
+    const playerIndex = room.players.findIndex((player) => player.socketId === socketId);
+    if (playerIndex < 0) {
+      this.#roomBySocketId.delete(socketId);
+      return undefined;
+    }
+
+    const [player] = room.players.splice(playerIndex, 1);
+    const remainingPlayers = [...room.players];
+    const wasHost = player.playerId === room.hostPlayerId;
+    const closed = room.players.length === 0;
+    if (wasHost && !closed) {
+      const successor = [...room.players].sort((left, right) => left.joinOrder - right.joinOrder)[0];
+      room.hostPlayerId = successor.playerId;
+    }
+    this.#roomBySocketId.delete(socketId);
+    if (closed) this.#forgetRoom(room);
+
+    return { room, player, remainingPlayers, closed, hostChanged: wasHost && !closed };
+  }
+
   /** Delete a room only after its last player has been removed by the owning service. */
   removeEmpty(code) {
     const room = this.getByCode(code);
     if (!room || room.players.length !== 0) return false;
 
-    this.#rooms.delete(room.code);
-    for (const [socketId, roomCode] of this.#roomBySocketId) {
-      if (roomCode === room.code) this.#roomBySocketId.delete(socketId);
-    }
+    this.#forgetRoom(room);
     return true;
+  }
+
+  #forgetRoom(room) {
+    this.#rooms.delete(room.code);
+    for (const player of room.players) {
+      if (player.socketId && this.#roomBySocketId.get(player.socketId) === room.code) {
+        this.#roomBySocketId.delete(player.socketId);
+      }
+    }
   }
 }

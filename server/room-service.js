@@ -89,6 +89,15 @@ export function joinRoomForSocket({ registry, socketId, roomCode, displayName, c
   });
 }
 
+/** Remove the authoritative member for a socket and clean up its room when needed. */
+export function leaveRoomForSocket({ registry, socketId }) {
+  const result = registry.leaveForSocket(socketId);
+  if (!result) {
+    throw new ValidationError("This connection is not in a room.", "NOT_IN_ROOM");
+  }
+  return result;
+}
+
 /** Resolve the authoritative member for this socket and require host ownership. */
 export function requireRoomHost(registry, socketId) {
   const room = registry.getForSocket(socketId);
