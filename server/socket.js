@@ -2,6 +2,8 @@ import { ValidationError } from "./errors.js";
 import { RoomRegistry, serializePublicRoom } from "./room-model.js";
 import {
   createRoomForSocket,
+  cancelRoomCountdown,
+  completeRoomCountdown,
   joinRoomForSocket,
   leaveRoomForSocket,
   requestRoomStartForSocket,
@@ -20,8 +22,39 @@ import {
   validateRoomStartRequest,
 } from "./validation.js";
 
+const COUNTDOWN_SECONDS = 3;
+
 /** Register current connection and room-lifecycle events; other lobby/game events remain future work. */
 export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegistry() } = {}) {
+  const countdownTimers = new Map();
+
+  const broadcastCountdownTick = (roomCode, secondsRemaining) => {
+    const room = roomRegistry.getByCode(roomCode);
+    if (!room || room.state !== "countdown") {
+      countdownTimers.delete(roomCode);
+      return;
+    }
+    io.to(roomCode).emit("room:countdown", {
+      room: serializePublicRoom(room),
+      secondsRemaining,
+    });
+    if (secondsRemaining === 1) {
+      const timer = setTimeout(() => {
+        countdownTimers.delete(roomCode);
+        const activeRoom = roomRegistry.getByCode(roomCode);
+        if (!activeRoom || !completeRoomCountdown(activeRoom)) return;
+        const publicRoom = serializePublicRoom(activeRoom);
+        logger.info("room.match_started", { roomCode });
+        io.to(roomCode).emit("room:updated", { room: publicRoom });
+        io.to(roomCode).emit("room:started", { room: publicRoom });
+      }, 1_000);
+      countdownTimers.set(roomCode, timer);
+      return;
+    }
+    const timer = setTimeout(() => broadcastCountdownTick(roomCode, secondsRemaining - 1), 1_000);
+    countdownTimers.set(roomCode, timer);
+  };
+
   io.on("connection", (socket) => {
     logger.info("socket.connected", { socketId: socket.id });
     socket.emit("connection:ready", { socketId: socket.id });
@@ -93,6 +126,17 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         const roomCode = result.room.code;
         await socket.leave(roomCode);
 
+        if (result.room.state === "countdown") {
+          clearTimeout(countdownTimers.get(roomCode));
+          countdownTimers.delete(roomCode);
+          if (!result.closed) {
+            cancelRoomCountdown(result.room);
+            io.to(roomCode).emit("room:countdown:cancelled", {
+              room: serializePublicRoom(result.room),
+            });
+          }
+        }
+
         if (result.closed) {
           io.to(roomCode).emit("room:closed", { roomCode, reason: "empty" });
         } else {
@@ -156,7 +200,13 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       socket,
       "room:start",
       validateRoomStartRequest,
-      () => requestRoomStartForSocket({ registry: roomRegistry, socketId: socket.id }),
+      () => {
+        const room = requestRoomStartForSocket({ registry: roomRegistry, socketId: socket.id });
+        const publicRoom = serializePublicRoom(room);
+        logger.info("room.countdown_started", { roomCode: room.code, seconds: COUNTDOWN_SECONDS });
+        io.to(room.code).emit("room:updated", { room: publicRoom });
+        broadcastCountdownTick(room.code, COUNTDOWN_SECONDS);
+      },
       logger,
     );
 

@@ -7,6 +7,8 @@ export function bindWaitingRoom(socket) {
   const noticeElement = waitingRoom.querySelector("#room-notice");
   const rosterElement = waitingRoom.querySelector("#room-roster");
   const readyButton = waitingRoom.querySelector("#room-ready-toggle");
+  const startButton = waitingRoom.querySelector("#room-start");
+  const matchStatus = waitingRoom.querySelector("#match-status");
   const roundsSummary = waitingRoom.querySelector("#room-rounds");
   const timerSummary = waitingRoom.querySelector("#room-turn-timer");
   const settingsForm = waitingRoom.querySelector("#match-settings-form");
@@ -19,6 +21,7 @@ export function bindWaitingRoom(socket) {
   let currentPlayerId = null;
   let pendingReady = null;
   let pendingSettings = false;
+  let pendingStart = false;
 
   const updateSettingsControlVisibility = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
@@ -44,6 +47,23 @@ export function bindWaitingRoom(socket) {
       : ownPlayer?.ready ? "Mark not ready" : "Mark ready";
   };
 
+  const updateStartButton = () => {
+    const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
+    const canStart = currentRoom?.state === "waiting" && currentRoom.players.length === 2 &&
+      currentRoom.players.every((player) => player.connected && player.ready);
+    startButton.hidden = !ownPlayer?.isHost;
+    startButton.disabled = !canStart || pendingStart;
+    startButton.textContent = pendingStart ? "Starting…" : "Start match";
+  };
+
+  const updateMatchStatus = (room) => {
+    if (room.state === "countdown") matchStatus.textContent = "Match countdown in progress…";
+    else if (room.state === "in_match") matchStatus.textContent = "Match started. Gameplay is not available yet.";
+    else if (room.players.length < 2) matchStatus.textContent = "Waiting for another player.";
+    else if (!room.players.every((player) => player.ready && player.connected)) matchStatus.textContent = "Both connected players must be ready to start.";
+    else matchStatus.textContent = "Both players are ready. The host can start the match.";
+  };
+
   const renderRoom = (room, notice) => {
     const shouldFocus = waitingRoom.hidden;
     currentRoom = room;
@@ -53,6 +73,8 @@ export function bindWaitingRoom(socket) {
     if (shouldFocus) waitingRoom.focus();
     rosterElement.replaceChildren();
     updateReadyButton();
+    updateStartButton();
+    updateMatchStatus(room);
     roundsSummary.textContent = room.settings.rounds === null ? "Unlimited" : String(room.settings.rounds);
     timerSummary.textContent = room.settings.turnTimerSeconds === null ? "No timer" : `${room.settings.turnTimerSeconds} seconds`;
     updateSettingsControlVisibility();
@@ -91,6 +113,14 @@ export function bindWaitingRoom(socket) {
     updateReadyButton();
     noticeElement.textContent = "Updating readiness…";
     socket.emit("room:ready:update", { ready: pendingReady });
+  });
+
+  startButton.addEventListener("click", () => {
+    if (startButton.disabled || startButton.hidden) return;
+    pendingStart = true;
+    updateStartButton();
+    noticeElement.textContent = "Starting the match countdown…";
+    socket.emit("room:start", {});
   });
 
   roundsChoice.addEventListener("change", () => {
@@ -146,6 +176,7 @@ export function bindWaitingRoom(socket) {
       if (ownPlayer?.ready === pendingReady) pendingReady = null;
     }
     if (pendingSettings && settingsChanged) pendingSettings = false;
+    if (pendingStart && room.state !== "waiting") pendingStart = false;
 
     let notice = "Room roster updated.";
     if (addedPlayer) notice = `${addedPlayer.displayName} joined the room.`;
@@ -167,6 +198,22 @@ export function bindWaitingRoom(socket) {
     renderRoom(room, "Match settings updated.");
   });
 
+  socket.on("room:countdown", ({ secondsRemaining }) => {
+    matchStatus.textContent = `Match starting in ${secondsRemaining}…`;
+  });
+
+  socket.on("room:countdown:cancelled", ({ room }) => {
+    if (currentRoom?.code !== room.code) return;
+    pendingStart = false;
+    renderRoom(room, "The countdown was cancelled because a player left.");
+  });
+
+  socket.on("room:started", ({ room }) => {
+    if (currentRoom?.code !== room.code) return;
+    pendingStart = false;
+    renderRoom(room, "The match has started.");
+  });
+
   socket.on("app:error", ({ error }) => {
     if (pendingReady !== null) {
       pendingReady = null;
@@ -179,6 +226,12 @@ export function bindWaitingRoom(socket) {
       settingsButton.disabled = currentRoom?.state !== "waiting";
       settingsButton.textContent = "Save settings";
       noticeElement.textContent = error?.message || "Match settings could not be updated. Please try again.";
+      return;
+    }
+    if (pendingStart) {
+      pendingStart = false;
+      updateStartButton();
+      noticeElement.textContent = error?.message || "The match could not be started.";
     }
   });
 }

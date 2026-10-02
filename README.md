@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete; M2-01 through M2-10 are complete.** The server supports validated room creation/joining, host-only settings/start authorization, explicit leave, host migration, synchronized roster updates, and server-authoritative ready/unready state. The lobby shows an authoritative waiting-room roster to members.
+**Milestone 1 is complete; M2-01 through M2-12 are complete.** The server supports validated room creation/joining, host-only match settings and start authorization, explicit leave, host migration, synchronized roster/readiness updates, and a server-authoritative pre-match countdown. The lobby shows the confirmed waiting-room state to members.
 
-Round/timer settings, countdown, gameplay, profiles, AI, and production deployment remain unimplemented. The waiting room displays the room code, player names, host marker, ready state, and connection state; join/leave and readiness changes synchronize to room members. Unexpected disconnect cleanup and reconnect recovery remain M2-13.
+Gameplay, lobby disconnect/reconnect recovery, profiles, AI, and production deployment remain unimplemented. The waiting room displays the room code, player names, host marker, ready state, connection state, and match settings; join/leave, readiness, settings, and countdown state synchronize to room members. Unexpected disconnect cleanup and reconnect recovery remain M2-13.
 
 ## Requirements
 
@@ -60,7 +60,7 @@ Invalid values fail configuration validation safely during startup.
 - `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining/leaving, host authorization, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, membership removal, and cleanup.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
-The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, and safe `app:error` responses. An explicit host leave promotes the earliest-joined remaining player; `room:updated` identifies the successor. The host can configure rounds (5, 10, 20, 50, custom 1–1000, or unlimited) and turn timers (30, 60, 90 seconds, or none); confirmed settings are broadcast to all room members. Start requests remain blocked until countdown is implemented. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
+The current Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, `room:countdown`, `room:countdown:cancelled`, `room:started`, and safe `app:error` responses. An explicit host leave promotes the earliest-joined remaining player; `room:updated` identifies the successor. The host can configure rounds (5, 10, 20, 50, custom 1–1000, or unlimited) and turn timers (30, 60, 90 seconds, or none); confirmed settings are broadcast to all room members. Only the host can start a room with two connected, ready players; the server broadcasts the 3–2–1 countdown and start transition. See [Milestone 1 Architecture and Ownership](docs/milestone-1-architecture.md) for module and event ownership.
 
 ## Verification
 
@@ -88,7 +88,7 @@ The suite starts a temporary local server and verifies:
 - Each member may set their own ready state while the room waits; the server broadcasts the resulting room snapshot to all members.
 
 Manual browser, reconnect, heartbeat, concurrent-connection, and smoke-performance results are recorded in [Milestone 1 Verification Record](docs/milestone-1-verification.md).
-M2-01 through M2-10 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
+M2-01 through M2-12 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
 
 ## Reconnect and heartbeat behavior
 

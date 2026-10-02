@@ -10,6 +10,8 @@ import { normalizeRoomCode, validateDisplayName } from "../public/js/lobby.js";
 import { RoomRegistry, createRoomRecord } from "../server/room-model.js";
 import {
   createRoomForSocket,
+  cancelRoomCountdown,
+  completeRoomCountdown,
   generateUniqueRoomCode,
   requestRoomStartForSocket,
   ROOM_CODE_ALPHABET,
@@ -79,12 +81,12 @@ async function stopTestServer(child) {
   });
 }
 
-function waitForEvent(socket, eventName) {
+function waitForEvent(socket, eventName, timeoutMs = 3_000) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       socket.off(eventName, onEvent);
       reject(new Error(`Timed out waiting for ${eventName}.`));
-    }, 3_000);
+    }, timeoutMs);
     const onEvent = (...args) => {
       clearTimeout(timeout);
       resolve(args);
@@ -131,6 +133,8 @@ test("serves the frontend and returns a safe 404 response", async () => {
   assert.match(lobbyHtml, /href="#join-room"/);
   assert.match(lobbyHtml, /id="create-room"/);
   assert.match(lobbyHtml, /id="join-room"/);
+  assert.match(lobbyHtml, /id="room-start"/);
+  assert.match(lobbyHtml, /id="match-status"/);
   assert.match(lobbyHtml, /data-room-form="create"/);
   assert.match(lobbyHtml, /data-room-form="join"/);
   assert.match(lobbyHtml, /name="roomCode"/);
@@ -431,6 +435,26 @@ test("only the host can update match settings while waiting", () => {
   assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 50, turnTimerSeconds: 90 }), { code: "ROOM_NOT_EDITABLE" });
 });
 
+test("match start requires two connected ready members and follows the legal countdown transitions", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
+  registry.addPlayer(room.code, { playerId: "guest-id", displayName: "Guest", socketId: "guest-socket", ready: false, joinOrder: 1 });
+  assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
+  room.players.forEach((player) => { player.ready = true; });
+  room.players[1].socketId = null;
+  assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
+  room.players[1].socketId = "guest-socket";
+  assert.equal(requestRoomStartForSocket({ registry, socketId: "host-socket" }), room);
+  assert.equal(room.state, "countdown");
+  assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
+  assert.equal(cancelRoomCountdown(room), room);
+  assert.equal(room.state, "waiting");
+  assert.equal(requestRoomStartForSocket({ registry, socketId: "host-socket" }), room);
+  assert.equal(completeRoomCountdown(room), room);
+  assert.equal(room.state, "in_match");
+});
+
 test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {
   const hostClient = await connectTestSocket(t);
   const guestClient = await connectTestSocket(t);
@@ -459,6 +483,98 @@ test("host can update a room setting while non-host updates and start attempts a
   hostClient.socket.emit("room:start", {});
   assert.equal((await hostStart)[0].error.code, "ROOM_NOT_READY");
   assert.equal(updatedRoom.state, "waiting");
+});
+
+test("room start gates readiness and broadcasts the same countdown and match-start state", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+
+  const singlePlayerDenied = waitForEvent(hostClient.socket, "app:error");
+  hostClient.socket.emit("room:start", {});
+  assert.equal((await singlePlayerDenied)[0].error.code, "ROOM_NOT_READY");
+
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  const hostJoinedSnapshot = waitForEvent(hostClient.socket, "room:updated");
+  const guestJoinedSnapshot = waitForEvent(guestClient.socket, "room:updated");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await Promise.all([joinedEvent, hostJoinedSnapshot, guestJoinedSnapshot]);
+  const hostReadyUpdate = waitForEvent(hostClient.socket, "room:updated");
+  const guestHostReadyUpdate = waitForEvent(guestClient.socket, "room:updated");
+  hostClient.socket.emit("room:ready:update", { ready: true });
+  await Promise.all([hostReadyUpdate, guestHostReadyUpdate]);
+  const notAllReady = waitForEvent(hostClient.socket, "app:error");
+  hostClient.socket.emit("room:start", {});
+  assert.equal((await notAllReady)[0].error.code, "ROOM_NOT_READY");
+
+  const guestReadyUpdate = waitForEvent(hostClient.socket, "room:updated");
+  const hostGuestReadyUpdate = waitForEvent(guestClient.socket, "room:updated");
+  guestClient.socket.emit("room:ready:update", { ready: true });
+  await Promise.all([guestReadyUpdate, hostGuestReadyUpdate]);
+
+  const received = { host: [], guest: [] };
+  const record = (key) => ({ room, secondsRemaining }) => received[key].push({ state: room.state, secondsRemaining });
+  hostClient.socket.on("room:countdown", record("host"));
+  guestClient.socket.on("room:countdown", record("guest"));
+  const startedHost = waitForEvent(hostClient.socket, "room:started", 5_000);
+  const startedGuest = waitForEvent(guestClient.socket, "room:started", 5_000);
+  const countdownStateHost = waitForEvent(hostClient.socket, "room:updated");
+  const countdownStateGuest = waitForEvent(guestClient.socket, "room:updated");
+  hostClient.socket.emit("room:start", {});
+  const [[{ room: hostCountdown }], [{ room: guestCountdown }], [{ room: hostStarted }], [{ room: guestStarted }]] = await Promise.all([
+    countdownStateHost, countdownStateGuest, startedHost, startedGuest,
+  ]);
+  assert.equal(hostCountdown.state, "countdown");
+  assert.equal(guestCountdown.state, "countdown");
+  assert.equal(hostStarted.state, "in_match");
+  assert.deepEqual(guestStarted, hostStarted);
+  assert.deepEqual(received.host.map(({ secondsRemaining }) => secondsRemaining), [3, 2, 1]);
+  assert.deepEqual(received.guest, received.host);
+});
+
+test("an explicit leave cancels an active countdown and returns the remaining room to waiting", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  const hostJoinedSnapshot = waitForEvent(hostClient.socket, "room:updated");
+  const guestJoinedSnapshot = waitForEvent(guestClient.socket, "room:updated");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await Promise.all([joinedEvent, hostJoinedSnapshot, guestJoinedSnapshot]);
+
+  for (const client of [hostClient, guestClient]) {
+    const update = waitForEvent(client.socket, "room:updated");
+    if (client === hostClient) {
+      const otherUpdate = waitForEvent(guestClient.socket, "room:updated");
+      hostClient.socket.emit("room:ready:update", { ready: true });
+      await Promise.all([update, otherUpdate]);
+    } else {
+      const otherUpdate = waitForEvent(hostClient.socket, "room:updated");
+      guestClient.socket.emit("room:ready:update", { ready: true });
+      await Promise.all([update, otherUpdate]);
+    }
+  }
+
+  const hostCountdown = waitForEvent(hostClient.socket, "room:countdown");
+  const guestCountdown = waitForEvent(guestClient.socket, "room:countdown");
+  const hostRoomUpdate = waitForEvent(hostClient.socket, "room:updated");
+  const guestRoomUpdate = waitForEvent(guestClient.socket, "room:updated");
+  hostClient.socket.emit("room:start", {});
+  await Promise.all([hostCountdown, guestCountdown, hostRoomUpdate, guestRoomUpdate]);
+
+  const cancelled = waitForEvent(hostClient.socket, "room:countdown:cancelled");
+  const remainingRoom = waitForEvent(hostClient.socket, "room:updated");
+  const left = waitForEvent(guestClient.socket, "room:left");
+  guestClient.socket.emit("room:leave", {});
+  const [[{ room: cancelledRoom }], [{ room: waitingRoom }]] = await Promise.all([cancelled, remainingRoom]);
+  assert.equal(cancelledRoom.state, "waiting");
+  assert.equal(waitingRoom.state, "waiting");
+  assert.deepEqual(waitingRoom.players.map(({ displayName, isHost }) => ({ displayName, isHost })), [{ displayName: "Host", isHost: true }]);
+  assert.equal((await left)[0].closed, false);
 });
 
 test("host match settings are broadcast to both clients and non-host changes are rejected", async (t) => {

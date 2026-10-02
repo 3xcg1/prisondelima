@@ -668,8 +668,9 @@ Ready System
 
 - Ready button
 - Not Ready button
-- Host can only start when all players are ready
-- Transition to Pre-Match Countdown
+- Only the host can start, with exactly two connected players and both ready
+- The server broadcasts one synchronized 3–2–1 pre-match countdown before the match-start transition
+- An explicit leave during countdown cancels it and returns the remaining room to waiting
 
 Match Configuration
 

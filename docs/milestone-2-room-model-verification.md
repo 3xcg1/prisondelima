@@ -31,7 +31,7 @@ Started the app with `npm start` and connected two independent Socket.IO clients
 
 ## M2-04 two-client host authorization check
 
-Started the app with `npm start`, created a room from client 1, and joined from client 2. Client 1 changed visibility to `public` and received `room:settings:updated`. Client 2's valid visibility update and `room:start` attempt both returned `FORBIDDEN`. Client 1's start attempt returned `ROOM_NOT_READY` because readiness/countdown behavior is not implemented yet. Result: passed. Both clients were disconnected and the development server was stopped.
+Started the app with `npm start`, created a room from client 1, and joined from client 2. Client 1 changed visibility to `public` and received `room:settings:updated`. Client 2's valid visibility update and `room:start` attempt both returned `FORBIDDEN`. Client 1's start attempt returned `ROOM_NOT_READY` because the players were not ready. Result: passed. Both clients were disconnected and the development server was stopped.
 
 ## M2-05 two-client leave check
 
@@ -62,3 +62,7 @@ Automated tests verify boolean payload validation, socket-derived membership, wa
 ## M2-11 host match-settings check
 
 `npm test` covers the rounds/timer allowed values, custom-round boundaries, malformed setting payloads, host-only authorization, waiting-room-only updates, and matching snapshots delivered to both clients. A live two-client Socket.IO check set 20 rounds and a 60-second timer as host; both clients received identical `room:updated` snapshots and the host received `room:settings:updated`. A guest attempt to change settings returned `FORBIDDEN`. Result: passed. Browser-level visual inspection was not performed.
+
+## M2-12 gated start and countdown check
+
+Automated two-client coverage verifies a one-player start and a start with one unready player both return `ROOM_NOT_READY`; after both members are ready, both receive identical countdown ticks `[3, 2, 1]` and the same `room:started` snapshot with state `in_match`. Explicit leave during countdown returns the remaining room to `waiting` and cancels the countdown. The UI disables the host start control until both connected players are ready and renders the synchronized countdown/start state. A live two-client check repeated the blocked-start cases, then readied both players and confirmed identical ticks and final snapshots. Result: passed.

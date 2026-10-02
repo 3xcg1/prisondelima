@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
-import { ROOM_LIMITS, ROOM_STATE, createRoomRecord } from "./room-model.js";
+import { ROOM_LIMITS, ROOM_STATE, createRoomRecord, transitionRoomState } from "./room-model.js";
 
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -142,14 +142,27 @@ export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, t
   return room;
 }
 
-/** M2-04 protects the start operation; readiness/countdown behavior is completed later. */
+/** Start only when the host requests it and both connected players are ready. */
 export function requestRoomStartForSocket({ registry, socketId }) {
   const room = requireRoomHost(registry, socketId);
   if (room.state !== ROOM_STATE.WAITING || room.players.length !== ROOM_LIMITS.MAX_PLAYERS ||
-      !room.players.every((player) => player.ready)) {
+      !room.players.every((player) => player.ready && typeof player.socketId === "string")) {
     throw new ValidationError("Both players must be ready before the match can start.", "ROOM_NOT_READY");
   }
-  throw new ValidationError("The match start countdown is not implemented yet.", "COUNTDOWN_NOT_AVAILABLE");
+  transitionRoomState(room, ROOM_STATE.COUNTDOWN);
+  return room;
+}
+
+export function cancelRoomCountdown(room) {
+  if (room?.state !== ROOM_STATE.COUNTDOWN) return false;
+  transitionRoomState(room, ROOM_STATE.WAITING);
+  return room;
+}
+
+export function completeRoomCountdown(room) {
+  if (room?.state !== ROOM_STATE.COUNTDOWN) return false;
+  transitionRoomState(room, ROOM_STATE.IN_MATCH);
+  return room;
 }
 
 export function isValidRoomCode(roomCode) {

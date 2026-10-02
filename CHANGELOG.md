@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-12 start gating and countdown — 2026-10-02
+
+### Added
+
+- Allowed only the host to start a room with exactly two connected, ready players.
+- Added server-timed, synchronized 3–2–1 countdown events and the `in_match` start transition.
+- Cancelled an active countdown and returned remaining members to waiting after an explicit leave.
+- Added a host Start control and synchronized countdown/start feedback in the waiting room.
+
+### Status
+
+- M2-12 is implemented and verified. Lobby disconnect/reconnect recovery remains M2-13; gameplay is not part of this task.
+
 ## Milestone 2 — M2-11 host match settings — 2026-10-02
 
 ### Added
