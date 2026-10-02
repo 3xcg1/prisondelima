@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete; M2-01 through M2-07 are complete.** The server supports validated room creation/joining, host-only settings/start authorization, explicit leave, host migration, roster updates, and room cleanup. The home page now links to an accessible lobby entry page.
+**Milestone 1 is complete; M2-01 through M2-08 are complete.** The server supports validated room creation/joining, host-only settings/start authorization, explicit leave, host migration, roster updates, and room cleanup. The home page links to the lobby, where create/join forms use the existing server events and show validation/request feedback.
 
-Create/join forms, ready controls, round/timer settings, countdown, waiting-room synchronization, gameplay, profiles, AI, and production deployment remain unimplemented. The lobby page currently provides create/join navigation choices and a safe return home; forms are M2-08. When a host explicitly leaves, the earliest-joined remaining player becomes host and receives an updated roster. Unexpected disconnect cleanup and reconnect recovery remain M2-13.
+Waiting-room synchronization, ready controls, round/timer settings, countdown, gameplay, profiles, AI, and production deployment remain unimplemented. The forms report the room code on create/join success; roster updates and waiting-room presentation remain M2-09. When a host explicitly leaves, the earliest-joined remaining player becomes host and receives an updated roster. Unexpected disconnect cleanup and reconnect recovery remain M2-13.
 
 ## Requirements
 
@@ -56,7 +56,7 @@ Invalid values fail configuration validation safely during startup.
 ## Architecture
 
 - `server/` owns Express setup, Socket.IO transport, configuration, validation, safe errors, structured logging, room state, create/join/leave flows, cleanup, and host authorization.
-- `public/` owns the home and lobby navigation pages, browser connection-status UI, and reconnect feedback. It does not own game or room state.
+- `public/` owns the home/lobby pages, create/join forms, client input feedback, and browser connection-status UI. It does not own game or room state.
 - `test/milestone1.test.js` covers static serving, the Socket.IO handshake, room creation/joining/leaving, host authorization, invalid event handling, room-code collisions, and invalid configuration. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, lifecycle, membership removal, and cleanup.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
@@ -81,10 +81,11 @@ The suite starts a temporary local server and verifies:
 - Validated room lookup/join, duplicate-name rejection, and full-room rejection.
 - Host visibility update succeeds; non-host setting changes and start attempts return `FORBIDDEN`.
 - Explicit guest leave updates the host's roster, clears the leaver's membership, and allows that client to create another room; explicit host leave promotes the remaining player, whose updated host permission is verified.
-- Home-to-lobby navigation, lobby create/join section links, return-to-home link, and static lobby delivery.
+- Home-to-lobby navigation, create/join form validation, and static lobby delivery.
+- Server-authoritative room creation/joining and host/guest success acknowledgements; invalid names/codes, unavailable rooms, and duplicate/full-room errors are rejected by the backend.
 
 Manual browser, reconnect, heartbeat, concurrent-connection, and smoke-performance results are recorded in [Milestone 1 Verification Record](docs/milestone-1-verification.md).
-M2-01 through M2-07 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
+M2-01 through M2-08 checks are recorded in [Milestone 2 Room Model and Creation Verification](docs/milestone-2-room-model-verification.md).
 
 ## Reconnect and heartbeat behavior
 

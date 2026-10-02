@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { io } from "socket.io-client";
 import { createConfig } from "../server/config.js";
+import { normalizeRoomCode, validateDisplayName } from "../public/js/lobby.js";
 import { RoomRegistry, createRoomRecord } from "../server/room-model.js";
 import {
   createRoomForSocket,
@@ -127,6 +128,10 @@ test("serves the frontend and returns a safe 404 response", async () => {
   assert.match(lobbyHtml, /href="#join-room"/);
   assert.match(lobbyHtml, /id="create-room"/);
   assert.match(lobbyHtml, /id="join-room"/);
+  assert.match(lobbyHtml, /data-room-form="create"/);
+  assert.match(lobbyHtml, /data-room-form="join"/);
+  assert.match(lobbyHtml, /name="roomCode"/);
+  assert.match(lobbyHtml, /data-form-feedback role="status" aria-live="polite"/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing`);
   assert.equal(missingResponse.status, 404);
@@ -440,4 +445,16 @@ test("rejects invalid configuration", () => {
     () => createConfig({ PORT: "not-a-port" }),
     { code: "INVALID_CONFIGURATION" },
   );
+});
+
+test("lobby form helpers normalize valid values and reject invalid names and room codes", () => {
+  assert.deepEqual(validateDisplayName("  Alice  "), { value: "Alice" });
+  assert.deepEqual(validateDisplayName("A".repeat(24)), { value: "A".repeat(24) });
+  assert.ok(validateDisplayName("   ").error);
+  assert.ok(validateDisplayName("A".repeat(25)).error);
+  assert.ok(validateDisplayName("Bad\nName").error);
+
+  assert.deepEqual(normalizeRoomCode(" abc234 "), { value: "ABC234" });
+  assert.ok(normalizeRoomCode("ABC23").error);
+  assert.ok(normalizeRoomCode("ABC23I").error);
 });

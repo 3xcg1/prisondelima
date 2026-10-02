@@ -44,3 +44,7 @@ Started the app with `npm start` and connected two independent Socket.IO clients
 ## M2-07 lobby navigation check
 
 Automated static-page checks verify `/` links to `/lobby.html`, `/lobby.html` serves successfully, the lobby exposes Create Room and Join Room section links, and the page has a return-to-home link. A browser binary is unavailable in the current environment, so the requested visual browser check could not be performed here.
+
+## M2-08 create/join form check
+
+Automated tests cover trimmed display names, the 24-character limit, control-character rejection, room-code normalization, invalid code rejection, lobby form markup, and existing Socket.IO room creation/join behavior. The browser binary remains unavailable, so visible form feedback could not be manually inspected in a browser. Waiting-room synchronization remains M2-09.

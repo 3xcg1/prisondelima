@@ -32,13 +32,28 @@
 
         <section class="card choice-panel" id="create-room" aria-labelledby="create-title" tabindex="-1">
           <h2 id="create-title">Create a room</h2>
-          <p>Room creation controls are coming in the next lobby step.</p>
+          <form id="create-room-form" data-room-form="create" novalidate>
+            <label for="create-display-name">Your display name</label>
+            <input id="create-display-name" name="displayName" type="text" maxlength="24" autocomplete="nickname" required aria-describedby="create-name-help">
+            <p class="field-help" id="create-name-help">Use 1–24 characters. Control characters are not allowed.</p>
+            <button class="action-link" type="submit">Create room</button>
+            <p class="form-feedback" data-form-feedback role="status" aria-live="polite"></p>
+          </form>
           <a class="back-link" href="#page-title">Back to room options</a>
         </section>
 
         <section class="card choice-panel" id="join-room" aria-labelledby="join-title" tabindex="-1">
           <h2 id="join-title">Join a room</h2>
-          <p>Room code entry is coming in the next lobby step.</p>
+          <form id="join-room-form" data-room-form="join" novalidate>
+            <label for="join-display-name">Your display name</label>
+            <input id="join-display-name" name="displayName" type="text" maxlength="24" autocomplete="nickname" required aria-describedby="join-name-help">
+            <p class="field-help" id="join-name-help">Use 1–24 characters. Control characters are not allowed.</p>
+            <label for="join-room-code">Room code</label>
+            <input id="join-room-code" name="roomCode" type="text" minlength="6" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-describedby="join-code-help">
+            <p class="field-help" id="join-code-help">Enter the six-character code shared by the host.</p>
+            <button class="action-link" type="submit">Join room</button>
+            <p class="form-feedback" data-form-feedback role="status" aria-live="polite"></p>
+          </form>
           <a class="back-link" href="#page-title">Back to room options</a>
         </section>
       </div>

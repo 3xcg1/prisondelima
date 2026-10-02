@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-08 create/join forms — 2026-10-02
+
+### Added
+
+- Added display-name and room-code inputs wired to `room:create` and `room:join`.
+- Added client-side name/code validation, pending-state button disabling, room-code success messages, and safe server-error feedback.
+- Added unit coverage for client normalization/validation and frontend markup checks.
+
+### Status
+
+- M2-08 is implemented and verified. Synchronized waiting-room state remains M2-09.
+
 ## Milestone 2 — M2-07 lobby navigation — 2026-10-02
 
 ### Added

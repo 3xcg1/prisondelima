@@ -1,7 +1,9 @@
 import { connectToGameServer } from "./network.js";
+import { bindLobbyForms } from "./lobby.js";
 import { showConnectionStatus, showReconnectingStatus } from "./ui.js";
 
 const socket = connectToGameServer();
+bindLobbyForms(socket);
 
 socket.on("connection:ready", ({ socketId }) => {
   showConnectionStatus(`Connected to the game server (client ${socketId}).`, "connected");
