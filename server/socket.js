@@ -74,6 +74,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           roomCode: room.code,
           playerCount: room.players.length,
         });
+        io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
         socket.emit("room:joined", { room: serializePublicRoom(room) });
       },
       logger,

@@ -132,6 +132,9 @@ test("serves the frontend and returns a safe 404 response", async () => {
   assert.match(lobbyHtml, /data-room-form="join"/);
   assert.match(lobbyHtml, /name="roomCode"/);
   assert.match(lobbyHtml, /data-form-feedback role="status" aria-live="polite"/);
+  assert.match(lobbyHtml, /id="waiting-room"/);
+  assert.match(lobbyHtml, /id="room-roster"/);
+  assert.match(lobbyHtml, /id="room-notice"/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing`);
   assert.equal(missingResponse.status, 404);
@@ -274,14 +277,22 @@ test("looks up a room and joins from a second client while rejecting a third cli
   hostClient.socket.emit("room:create", { displayName: "Host" });
   const [{ room: createdRoom }] = await created;
 
+  const hostRosterUpdate = waitForEvent(hostClient.socket, "room:updated");
+  const joiningRosterUpdate = waitForEvent(joiningClient.socket, "room:updated");
   const joined = waitForEvent(joiningClient.socket, "room:joined");
   joiningClient.socket.emit("room:join", {
     roomCode: createdRoom.code.toLowerCase(),
     displayName: "Guest",
   });
   const [{ room: joinedRoom }] = await joined;
+  const [{ room: hostUpdatedRoom }] = await hostRosterUpdate;
+  const [{ room: joiningUpdatedRoom }] = await joiningRosterUpdate;
 
   assert.equal(joinedRoom.code, createdRoom.code);
+  for (const updatedRoom of [hostUpdatedRoom, joiningUpdatedRoom]) {
+    assert.equal(updatedRoom.code, createdRoom.code);
+    assert.deepEqual(updatedRoom.players.map(({ displayName }) => displayName), ["Host", "Guest"]);
+  }
   assert.deepEqual(joinedRoom.players.map(({ displayName }) => displayName), ["Host", "Guest"]);
   assert.equal(joinedRoom.players[0].isHost, true);
   assert.equal(joinedRoom.players[1].isHost, false);

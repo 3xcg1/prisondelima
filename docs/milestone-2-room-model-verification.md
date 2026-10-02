@@ -4,7 +4,7 @@ Verified on 2026-10-01.
 
 ## Automated checks
 
-`npm test` passed all 21 tests: the 4 Milestone 1 baseline integration tests, 7 M2-01 room-model tests, 4 M2-02 code-generation/service/socket tests, 2 M2-03 lookup/join tests, 2 M2-04 host authorization tests, and 2 M2-05 leave/cleanup tests. The model suite covers initial state and limits, public serialization, lifecycle, capacity and host membership, registry bounds and socket ownership, and removal of membership on leave.
+`npm test` passed all 22 tests, covering the transport baseline, room model, create/join validation, host authorization, leave/migration, and client-side form validation. The two-client join integration check verifies both the host and joining client receive the updated roster.
 
 ## Manual room-model smoke check
 
@@ -47,4 +47,10 @@ Automated static-page checks verify `/` links to `/lobby.html`, `/lobby.html` se
 
 ## M2-08 create/join form check
 
-Automated tests cover trimmed display names, the 24-character limit, control-character rejection, room-code normalization, invalid code rejection, lobby form markup, and existing Socket.IO room creation/join behavior. The browser binary remains unavailable, so visible form feedback could not be manually inspected in a browser. Waiting-room synchronization remains M2-09.
+Automated tests cover trimmed display names, the 24-character limit, control-character rejection, room-code normalization, invalid code rejection, lobby form markup, and existing Socket.IO room creation/join behavior. The browser binary remains unavailable, so visible form feedback could not be manually inspected in a browser. M2-09 later added the synchronized waiting-room view.
+
+## M2-09 synchronized waiting-room roster check
+
+The automated two-client join check subscribes both the existing host and joining client to `room:updated` before joining. Both receive the same authoritative two-player roster, while the joining client also receives its `room:joined` acknowledgement.
+
+For the live two-client check, client 1 created a room and client 2 joined. Both received the same roster containing host/player roles, `ready: false`, and `connected: true`. Client 2 then left and client 1 received the reduced roster. Result: passed. The lobby renderer displays host/player role, ready/not-ready state, and connected/disconnected state from the public room snapshot; unexpected disconnect recovery remains M2-13.

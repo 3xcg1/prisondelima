@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-09 waiting-room roster — 2026-10-02
+
+### Added
+
+- Broadcast authoritative `room:updated` snapshots to all room members when a player joins.
+- Added a waiting-room roster showing names, host/player roles, connected state, and ready state, with membership-change announcements.
+- Kept readiness transitions and unexpected disconnect/reconnect handling for their later tasks.
+
+### Status
+
+- M2-09 is implemented and verified with automated two-client membership checks.
+
 ## Milestone 2 — M2-08 create/join forms — 2026-10-02
 
 ### Added
