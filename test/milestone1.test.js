@@ -488,7 +488,10 @@ test("lobby recovery rebinds the same player, rotates credentials, and rejects s
   assert.equal(resumed.player.ready, true);
   assert.notEqual(resumed.reconnectToken, oldToken);
   assert.throws(() => resumeRoomPlayerForSocket({ registry, socketId: "stale-replay", reconnectToken: oldToken, now: () => 102 }), { code: "INVALID_RECONNECT_TOKEN" });
+  assert.throws(() => setRoomReadyForSocket({ registry, socketId: "host-socket", ready: false }), { code: "NOT_IN_ROOM" });
   assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 20, turnTimerSeconds: null }), { code: "FORBIDDEN" });
+  assert.equal(setRoomReadyForSocket({ registry, socketId: "host-reconnected", ready: false }), room);
+  assert.equal(resumed.player.ready, false);
 });
 
 test("lobby recovery expires disconnected players after the grace window", () => {
@@ -505,6 +508,61 @@ test("lobby recovery expires disconnected players after the grace window", () =>
   const expired = expireDisconnectedRoomPlayer({ registry, reconnectTokenHash: room.players[0].reconnectTokenHash });
   assert.equal(expired.closed, true);
   assert.equal(registry.size, 0);
+});
+
+test("a disconnected guest expires without removing the connected host, and the slot can be reused", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  const guest = joinRoomForSocket({ registry, socketId: "guest-socket", roomCode: room.code, displayName: "Guest", createId: () => "guest-id" });
+  issueReconnectTokenForSocket({ registry, socketId: "guest-socket" });
+  const tokenHash = guest.players[1].reconnectTokenHash;
+  disconnectRoomMemberForSocket({ registry, socketId: "guest-socket", now: () => 1_000 });
+
+  const expired = expireDisconnectedRoomPlayer({ registry, reconnectTokenHash: tokenHash });
+  assert.equal(expired.closed, false);
+  assert.equal(expired.hostChanged, false);
+  assert.equal(registry.getByCode(room.code), room);
+  assert.equal(room.players.length, 1);
+  assert.equal(room.hostPlayerId, "host-id");
+  assert.equal(registry.getForSocket("host-socket"), room);
+
+  const replacement = joinRoomForSocket({ registry, socketId: "replacement-socket", roomCode: room.code, displayName: "Replacement", createId: () => "replacement-id" });
+  assert.equal(replacement.players.length, 2);
+  assert.equal(replacement.players[1].displayName, "Replacement");
+});
+
+test("a disconnected member may resume at the grace boundary, but not after it", () => {
+  const registry = new RoomRegistry();
+  createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  const token = issueReconnectTokenForSocket({ registry, socketId: "host-socket" });
+  disconnectRoomMemberForSocket({ registry, socketId: "host-socket", now: () => 10_000 });
+
+  const resumed = resumeRoomPlayerForSocket({
+    registry,
+    socketId: "boundary-socket",
+    reconnectToken: token,
+    now: () => 10_000 + RECONNECT_GRACE_MS,
+  });
+  assert.equal(resumed.player.socketId, "boundary-socket");
+  const secondDisconnectAt = 10_000 + RECONNECT_GRACE_MS;
+  disconnectRoomMemberForSocket({ registry, socketId: "boundary-socket", now: () => secondDisconnectAt });
+  assert.throws(() => resumeRoomPlayerForSocket({
+    registry,
+    socketId: "late-socket",
+    reconnectToken: resumed.reconnectToken,
+    now: () => secondDisconnectAt + RECONNECT_GRACE_MS + 1,
+  }), { code: "RECONNECT_WINDOW_EXPIRED" });
+});
+
+test("a room in countdown or in-match state rejects new joins", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  registry.addPlayer(room.code, { playerId: "guest-id", displayName: "Guest", socketId: "guest-socket", ready: false, joinOrder: 1 });
+  room.state = "countdown";
+  assert.throws(() => joinRoomForSocket({ registry, socketId: "third-socket", roomCode: room.code, displayName: "Third" }), { code: "ROOM_NOT_JOINABLE" });
+  room.state = "in_match";
+  assert.throws(() => joinRoomForSocket({ registry, socketId: "third-socket", roomCode: room.code, displayName: "Third" }), { code: "ROOM_NOT_JOINABLE" });
+  assert.equal(room.players.length, 2);
 });
 
 test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {

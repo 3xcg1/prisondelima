@@ -146,7 +146,7 @@ The root-level prototypes are preserved source files, not runtime dependencies o
 
 | Milestone | Components intentionally not yet implemented |
 | --- | --- |
-| M2 — Lobby | M2-01 through M2-13 provide the room model, create/join/leave/resume events, cleanup, host migration, host authorization, home/lobby navigation, create/join forms, waiting-room roster/readiness, host match settings, ready-gated countdown, and lobby reconnect recovery. Remaining work: M2-14 testing and M2-15 final review. Owners remain the room service/model and lobby UI. |
+| M2 — Lobby | M2-01 through M2-14 provide the room model, create/join/leave/resume events, cleanup, host migration, host authorization, home/lobby navigation, create/join forms, waiting-room roster/readiness, host match settings, ready-gated countdown, lobby reconnect recovery, and lifecycle/permission edge-case coverage. Remaining work: M2-15 final review. Owners remain the room service/model and lobby UI. |
 | M3 — Gameplay | Authoritative game state machine, payoff engine, choice secrecy, reveal, scores, timers, match history, anti-cheat checks, and in-match recovery. Likely owners: future `gameEngine` module and game UI. |
 | M4 — Profiles | SQLite schema/migrations, profile identity, avatars, persisted history, statistics, behaviour analysis, and achievements. Likely owners: future database, statistics, and achievements modules. |
 | M5 — AI | Strategy interface, individual AI strategies, AI match modes, and AI-statistics integration. Likely owner: future `ai` module. |

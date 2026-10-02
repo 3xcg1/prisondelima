@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-14 lifecycle and permission coverage — 2026-10-02
+
+### Added
+
+- Added regression coverage for disconnected-member expiry while retaining the connected host, freeing the room slot, and reuse of that slot.
+- Covered recovery exactly at the 30-second grace boundary and rejection after a subsequent recovery window expires.
+- Verified stale pre-reconnect socket IDs cannot change readiness or settings after the member is rebound to a new socket.
+- Covered rejection of joins during countdown and in-match, alongside the existing create/join/full-room, leave/migration, readiness, settings, start/countdown, and recovery tests.
+
+### Status
+
+- M2-14 is implemented and verified by the full automated test suite. Browser-level UI review remains unavailable in this environment; multi-client Socket.IO integration coverage validates the shared server snapshots. M2-15 final review remains. In-match recovery remains M3 work.
+
 ## Milestone 2 — M2-13 lobby recovery — 2026-10-02
 
 ### Added

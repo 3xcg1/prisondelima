@@ -4,9 +4,9 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-**Milestone 1 is complete; M2-01 through M2-13 are complete.** The server supports validated room creation/joining, host-only match settings and start authorization, explicit leave, host migration, synchronized roster/readiness updates, a server-authoritative countdown, and temporary lobby recovery after unexpected disconnects. The lobby shows the confirmed waiting-room state to members.
+**Milestone 1 is complete; M2-01 through M2-14 are complete.** The server supports validated room creation/joining, host-only match settings and start authorization, explicit leave, host migration, synchronized roster/readiness updates, a server-authoritative countdown, and temporary lobby recovery after unexpected disconnects. The lobby shows the confirmed waiting-room state to members.
 
-Gameplay, in-match recovery, profiles, AI, and production deployment remain unimplemented. Lobby reconnect uses a private session token and 30-second recovery window; unexpected host disconnect migrates authority to the earliest-joined connected member. The waiting room displays room membership, ready/connection state, match settings, and countdown state from server snapshots. See M2-14/15 for remaining room edge-case testing and review.
+Gameplay, in-match recovery, profiles, AI, and production deployment remain unimplemented. Lobby reconnect uses a private session token and 30-second recovery window; unexpected host disconnect migrates authority to the earliest-joined connected member. The waiting room displays room membership, ready/connection state, match settings, and countdown state from server snapshots. M2 lifecycle and permission edge cases are covered by automated two-client tests; M2-15 final review remains.
 
 ## Requirements
 

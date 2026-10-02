@@ -4,9 +4,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 31% (Milestone 1 is complete; M2-01 through M2-13 are implemented; later tasks remain).
-- **Current blockers:** M2-14 lifecycle/edge-case coverage and M2-15 final refactoring/review remain.
-- **Recommended next task:** **M2-14: test room lifecycle, permissions, and edge cases.**
+- **Estimated project completion:** 32% (Milestone 1 is complete; M2-01 through M2-14 are implemented; later tasks remain).
+- **Current blockers:** M2-15 final refactoring/review remains.
+- **Recommended next task:** **M2-15: refactor and review lobby performance, logging, and documentation.**
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -54,7 +54,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 ### Quality and documentation
 
 - [x] **M2-13: Handle lobby reconnect, unexpected disconnect, and stale events.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M2-01 through M2-12. Definition of Done: reconnect restores eligible lobby state; disconnect follows host-migration policy; stale events cannot mutate a departed room. A private, rotating reconnect token restores a waiting-room player for 30 seconds, preserving readiness and settings. Unexpected host disconnect migrates authority to the earliest-joined connected member; disconnect during countdown cancels countdown. After grace expiry, the disconnected member is removed and an empty room closes. In-match recovery remains M3-11.
-- [ ] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: automated and two-browser checks cover codes, full rooms, leave, host migration, readiness, invalid settings, and countdown.
+- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: automated two-client checks cover codes, full rooms, leave, host migration, readiness, invalid settings, countdown, reconnect expiry boundaries, stale credentials/sockets, and room eligibility. Existing room-flow and recovery checks were retained; M2-14 added disconnected-member expiry/slot reuse, exact grace-window boundary, countdown/in-match join rejection, and stale old-socket checks. Full browser UI testing remains a documented environment limitation; protocol-level two-client integration checks exercise synchronized state.
 - [ ] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: no duplicate room mutation paths remain; room/event metrics are logged; README, TODO, and CHANGELOG are updated.
 
 ## Milestone 3 — Authoritative gameplay (0% complete)
