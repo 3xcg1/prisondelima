@@ -14,8 +14,10 @@ import {
   requestRoomStartForSocket,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
+  setRoomReadyForSocket,
   updateRoomVisibilityForSocket,
 } from "../server/room-service.js";
+import { validateRoomReadyUpdate } from "../server/validation.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let port;
@@ -230,12 +232,13 @@ test("creates a room with server-assigned host identity and returns only public 
 
   const created = waitForEvent(socket, "room:created");
   socket.emit("room:create", { displayName: "  Alice  " });
-  const [{ room }] = await created;
+  const [{ room, playerId }] = await created;
   assert.match(room.code, /^[A-HJ-NP-Z2-9]{6}$/);
   assert.equal(room.state, "waiting");
   assert.equal(room.players.length, 1);
   assert.equal(room.players[0].displayName, "Alice");
   assert.equal(room.players[0].isHost, true);
+  assert.equal(playerId, room.hostPlayerId);
   assert.match(room.hostPlayerId, /^[0-9a-f-]{36}$/i);
   assert.notEqual(room.hostPlayerId, socketId);
   assert.equal(JSON.stringify(room).includes("socketId"), false);
@@ -284,7 +287,7 @@ test("looks up a room and joins from a second client while rejecting a third cli
     roomCode: createdRoom.code.toLowerCase(),
     displayName: "Guest",
   });
-  const [{ room: joinedRoom }] = await joined;
+  const [{ room: joinedRoom, playerId: joiningPlayerId }] = await joined;
   const [{ room: hostUpdatedRoom }] = await hostRosterUpdate;
   const [{ room: joiningUpdatedRoom }] = await joiningRosterUpdate;
 
@@ -297,6 +300,7 @@ test("looks up a room and joins from a second client while rejecting a third cli
   assert.equal(joinedRoom.players[0].isHost, true);
   assert.equal(joinedRoom.players[1].isHost, false);
   assert.equal(joinedRoom.players[1].connected, true);
+  assert.equal(joiningPlayerId, joinedRoom.players[1].playerId);
 
   const alreadyJoined = waitForEvent(joiningClient.socket, "app:error");
   joiningClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest Again" });
@@ -362,6 +366,42 @@ test("room operations authorize the registered host before changing settings or 
   assert.throws(() => requestRoomStartForSocket({ registry, socketId: "guest-socket" }), { code: "FORBIDDEN" });
   assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
   assert.equal(room.state, "waiting");
+});
+
+test("readiness changes are resolved from socket membership and only allowed while waiting", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomRecord({
+    code: "AB12CD",
+    host: { playerId: "host-id", displayName: "Host", socketId: "host-socket" },
+  });
+  registry.add(room);
+  registry.addPlayer(room.code, {
+    playerId: "guest-id",
+    displayName: "Guest",
+    socketId: "guest-socket",
+    ready: false,
+    joinOrder: 1,
+  });
+
+  assert.equal(setRoomReadyForSocket({ registry, socketId: "guest-socket", ready: true }), room);
+  assert.equal(room.players[1].ready, true);
+  assert.throws(
+    () => setRoomReadyForSocket({ registry, socketId: "unknown-socket", ready: true }),
+    { code: "NOT_IN_ROOM" },
+  );
+
+  room.state = "countdown";
+  assert.throws(
+    () => setRoomReadyForSocket({ registry, socketId: "host-socket", ready: true }),
+    { code: "ROOM_NOT_WAITING" },
+  );
+});
+
+test("ready update payload accepts only a boolean ready value", () => {
+  assert.deepEqual(validateRoomReadyUpdate({ ready: true }), { ready: true });
+  assert.deepEqual(validateRoomReadyUpdate({ ready: false }), { ready: false });
+  assert.throws(() => validateRoomReadyUpdate({ ready: "true" }), { code: "INVALID_READY_STATE" });
+  assert.throws(() => validateRoomReadyUpdate({ ready: true, playerId: "forged" }), { code: "INVALID_PAYLOAD" });
 });
 
 test("host can update a room setting while non-host updates and start attempts are forbidden", async (t) => {
@@ -449,6 +489,39 @@ test("explicit host leave promotes the remaining player and announces the update
   const departedHostCreatesRoom = waitForEvent(hostClient.socket, "room:created");
   hostClient.socket.emit("room:create", { displayName: "Former host" });
   assert.notEqual((await departedHostCreatesRoom)[0].room.code, createdRoom.code);
+});
+
+test("host and guest ready/unready transitions broadcast authoritative state to every member", async (t) => {
+  const hostClient = await connectTestSocket(t);
+  const guestClient = await connectTestSocket(t);
+  const createdEvent = waitForEvent(hostClient.socket, "room:created");
+  hostClient.socket.emit("room:create", { displayName: "Host" });
+  const [{ room: createdRoom }] = await createdEvent;
+  const joinedEvent = waitForEvent(guestClient.socket, "room:joined");
+  guestClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Guest" });
+  await joinedEvent;
+
+  const invalidReady = waitForEvent(guestClient.socket, "app:error");
+  guestClient.socket.emit("room:ready:update", { ready: "yes" });
+  assert.equal((await invalidReady)[0].error.code, "INVALID_READY_STATE");
+
+  const verifyReadyBroadcast = async (socket, ready, expectedReadyByName) => {
+    const hostUpdate = waitForEvent(hostClient.socket, "room:updated");
+    const guestUpdate = waitForEvent(guestClient.socket, "room:updated");
+    socket.emit("room:ready:update", { ready });
+    const [[{ room: hostRoom }], [{ room: guestRoom }]] = await Promise.all([hostUpdate, guestUpdate]);
+    for (const room of [hostRoom, guestRoom]) {
+      assert.deepEqual(
+        room.players.map((player) => [player.displayName, player.ready]),
+        expectedReadyByName,
+      );
+    }
+  };
+
+  await verifyReadyBroadcast(hostClient.socket, true, [["Host", true], ["Guest", false]]);
+  await verifyReadyBroadcast(guestClient.socket, true, [["Host", true], ["Guest", true]]);
+  await verifyReadyBroadcast(hostClient.socket, false, [["Host", false], ["Guest", true]]);
+  await verifyReadyBroadcast(guestClient.socket, false, [["Host", false], ["Guest", false]]);
 });
 
 test("rejects invalid configuration", () => {

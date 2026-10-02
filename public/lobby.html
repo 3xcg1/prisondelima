@@ -30,12 +30,13 @@
           </nav>
         </section>
 
-        <section class="card waiting-room" id="waiting-room" aria-labelledby="waiting-room-title" hidden>
+        <section class="card waiting-room" id="waiting-room" aria-labelledby="waiting-room-title" tabindex="-1" hidden>
           <h2 id="waiting-room-title">Waiting room</h2>
           <p>Room code: <strong id="waiting-room-code"></strong></p>
           <p id="room-notice" class="room-notice" role="status" aria-live="polite"></p>
           <h3>Players</h3>
           <ul id="room-roster" class="room-roster" aria-label="Players in this room"></ul>
+          <button class="action-link ready-toggle" id="room-ready-toggle" type="button" aria-pressed="false" disabled>Mark ready</button>
         </section>
 
         <section class="card choice-panel" id="create-room" aria-labelledby="create-title" tabindex="-1">

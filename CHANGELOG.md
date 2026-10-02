@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## Milestone 2 — M2-10 ready state — 2026-10-02
+
+### Added
+
+- Added validated `room:ready:update` requests, resolved to the member associated with the sending socket and accepted only while the room is waiting.
+- Broadcast the updated public room snapshot to every member after readiness changes.
+- Added a waiting-room Ready/Unready control and displays the server-confirmed state for both players.
+
+### Status
+
+- M2-10 is implemented and verified. Match settings, countdown, and disconnect recovery remain later tasks.
+
 ## Milestone 2 — M2-09 waiting-room roster — 2026-10-02
 
 ### Added

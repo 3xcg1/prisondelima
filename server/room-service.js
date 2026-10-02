@@ -98,6 +98,21 @@ export function leaveRoomForSocket({ registry, socketId }) {
   return result;
 }
 
+/** Update readiness only for the member mapped to this socket in a waiting room. */
+export function setRoomReadyForSocket({ registry, socketId, ready }) {
+  const room = registry.getForSocket(socketId);
+  const player = room?.players.find((member) => member.socketId === socketId);
+  if (!room || !player) {
+    throw new ValidationError("This connection is not in a room.", "NOT_IN_ROOM");
+  }
+  if (room.state !== ROOM_STATE.WAITING) {
+    throw new ValidationError("Readiness can only be changed while the room is waiting.", "ROOM_NOT_WAITING");
+  }
+
+  player.ready = ready;
+  return room;
+}
+
 /** Resolve the authoritative member for this socket and require host ownership. */
 export function requireRoomHost(registry, socketId) {
   const room = registry.getForSocket(socketId);

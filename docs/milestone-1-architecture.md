@@ -53,7 +53,7 @@ The browser owns presentation and transport feedback only. It must not decide ga
 | `public/css/main.css` | Shared page, navigation, action-link, and status presentation. |
 | `public/js/main.js` | Binds Socket.IO lifecycle events and initializes room forms. |
 | `public/js/lobby.js` | Validates form input locally, emits the existing create/join events, and renders pending, success, and safe server-error feedback. It does not own room state. |
-| `public/js/waiting-room.js` | Renders server-provided room snapshots, roster status, and join/leave/host-change announcements. It does not mutate room state or implement disconnect recovery. |
+| `public/js/waiting-room.js` | Renders server-provided room snapshots, roster status, join/leave/host-change announcements, and a readiness control that submits the local player's requested state. It does not own authoritative room state or implement disconnect recovery. |
 | `public/js/network.js` | Creates the Socket.IO client with the bounded reconnect policy. It supplies Socket.IO a mutable copy of immutable local defaults. |
 | `public/js/ui.js` | Renders connection and reconnect status to the current page. |
 
@@ -90,16 +90,18 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Server → client | `connection:acknowledged` | `{ socketId }` after successful acknowledgement. | `server/socket.js` |
 | Server → client | `app:error` | `{ error: { code, message } }` for rejected client payloads. | `server/validation.js` |
 | Client → server | `room:create` | Exact `{ displayName }`; trimmed name must contain 1–24 characters and no control characters. A socket already in a room cannot create another. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
-| Server → client | `room:created` | `{ room }` with the public serialized room state, including server-assigned room code and host player ID. | `server/socket.js` + `server/room-model.js` |
+| Server → client | `room:created` | `{ room, playerId }` with the public room snapshot and server-assigned ID for the creating member. | `server/socket.js` + `server/room-model.js` |
 | Browser behavior | Create form | Requires a trimmed 1–24 character display name without control characters, disables room actions while the request is pending, then displays the server-assigned room code on `room:created`. | `public/js/lobby.js` |
 | Server → client | `app:error` for `room:create` | Stable codes include `INVALID_PAYLOAD`, `INVALID_DISPLAY_NAME`, `ALREADY_IN_ROOM`, `ROOM_CAPACITY_REACHED`, and `ROOM_CODE_UNAVAILABLE`. | `server/validation.js` + `server/room-service.js` |
 | Client → server | `room:join` | Exact `{ roomCode, displayName }`; code is trimmed/uppercased and validated against the generated format; name follows the create rules. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
-| Server → client | `room:joined` | `{ room }` public room snapshot after the server adds the player and indexes the socket. Sent to the joining client; `room:updated` is broadcast to all room members on the same membership change. | `server/socket.js` + `server/room-model.js` |
+| Server → client | `room:joined` | `{ room, playerId }` public room snapshot and server-assigned ID for the joining member. `room:updated` is broadcast to all room members on the same membership change. | `server/socket.js` + `server/room-model.js` |
 | Browser behavior | Join form | Requires a valid six-character room code and display name, normalizes the code to uppercase, disables room actions while pending, and confirms success on `room:joined`. | `public/js/lobby.js` |
 | Server → client | `app:error` for `room:join` | Stable codes include `INVALID_PAYLOAD`, `INVALID_ROOM_CODE`, `INVALID_DISPLAY_NAME`, `ALREADY_IN_ROOM`, `ROOM_NOT_FOUND`, `ROOM_NOT_JOINABLE`, `ROOM_FULL`, and `DUPLICATE_PLAYER_NAME`. | `server/validation.js` + `server/room-service.js` |
 | Client → server | `room:leave` | Exact empty object `{}`; membership is resolved from the server's socket index. Host departure promotes the remaining member with the lowest `joinOrder`; an empty room is removed. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
 | Server → client | `room:left` | `{ roomCode, closed }` acknowledges the departing client. | `server/socket.js` |
-| Server → client | `room:updated` | `{ room }` authoritative roster broadcast to all members when someone joins and to remaining members when someone leaves; host is identified by `hostPlayerId` and each player's `isHost` flag. | `server/socket.js` + `server/room-model.js` |
+| Client → server | `room:ready:update` | Exact `{ ready }` with a boolean. The server resolves the member from the socket and accepts changes only while the room is waiting. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
+| Server → client | `room:updated` | `{ room }` authoritative room snapshot broadcast to all members when someone joins or changes readiness, and to remaining members when someone leaves; host is identified by `hostPlayerId` and each player's `isHost` flag. | `server/socket.js` + `server/room-model.js` |
+| Server → client | `app:error` for `room:ready:update` | `INVALID_READY_STATE`, `NOT_IN_ROOM`, or `ROOM_NOT_WAITING` for malformed values, missing membership, or a non-waiting room. | `server/validation.js` + `server/room-service.js` |
 | Server → client | `room:closed` | `{ roomCode, reason: "empty" }` informs any room members when the last member leaves. | `server/socket.js` |
 | Server → client | `app:error` for `room:leave` | `NOT_IN_ROOM` when the connection has no registered room membership; malformed payloads use `INVALID_PAYLOAD`. | `server/validation.js` + `server/room-service.js` |
 | Client → server | `room:settings:update` | Exact `{ visibility }`; only a socket mapped to the room's server-recorded host may change it. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
@@ -138,7 +140,7 @@ The root-level prototypes are preserved source files, not runtime dependencies o
 
 | Milestone | Components intentionally not yet implemented |
 | --- | --- |
-| M2 — Lobby | M2-01 through M2-09 provide the room model, create/join/leave events, cleanup, host migration, host authorization, home/lobby navigation, create/join forms, and waiting-room roster synchronization. Remaining work: readiness, round/timer settings, countdown, and reconnect recovery. Owners remain the room service/model and lobby UI. |
+| M2 — Lobby | M2-01 through M2-10 provide the room model, create/join/leave events, cleanup, host migration, host authorization, home/lobby navigation, create/join forms, waiting-room roster synchronization, and readiness state. Remaining work: round/timer settings, countdown, and reconnect recovery. Owners remain the room service/model and lobby UI. |
 | M3 — Gameplay | Authoritative game state machine, payoff engine, choice secrecy, reveal, scores, timers, match history, anti-cheat checks, and in-match recovery. Likely owners: future `gameEngine` module and game UI. |
 | M4 — Profiles | SQLite schema/migrations, profile identity, avatars, persisted history, statistics, behaviour analysis, and achievements. Likely owners: future database, statistics, and achievements modules. |
 | M5 — AI | Strategy interface, individual AI strategies, AI match modes, and AI-statistics integration. Likely owner: future `ai` module. |
@@ -163,6 +165,6 @@ The two-player capacity follows the game's pairwise Prisoner's Dilemma format. `
 
 Room mutation rules: a room starts in `waiting`; only the host may change settings or request a start; transition to `countdown` requires exactly two connected, ready players; gameplay owns the later `in_match` transition. An explicit non-host leave removes that player and broadcasts the remaining public roster. When the host explicitly leaves, the remaining member with the lowest `joinOrder` becomes host, and `room:updated` announces the new host. If no members remain, the room is removed. Unexpected disconnect and reconnect recovery remain M2-13. A member leaving during `in_match` is handled by gameplay policy in Milestone 3.
 
-The room model is connected to creation, joining, M2-04 host authorization, M2-05 explicit leave, and M2-06 host migration. Host visibility changes work; round/timer configuration remains M2-11. Start attempts are host-checked but remain blocked until readiness/countdown work in M2-10/M2-12. Lobby UI remains later M2 work. Updating the socket index after transport loss and reconnect rebinding remain M2-13 responsibilities.
+The room model is connected to creation, joining, M2-04 host authorization, M2-05 explicit leave, M2-06 host migration, M2-09 roster synchronization, and M2-10 readiness. Host visibility changes work; round/timer configuration remains M2-11. Start attempts remain blocked until the countdown is implemented in M2-12. Updating the socket index after transport loss and reconnect rebinding remain M2-13 responsibilities.
 
 Creating placeholders for these modules now would be premature. They should be introduced with their milestone, test coverage, and documented event/state contracts.

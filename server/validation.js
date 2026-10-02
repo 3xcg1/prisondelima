@@ -115,3 +115,14 @@ export function validateRoomLeave(payload) {
   requireExactKeys(payload, []);
   return {};
 }
+
+export function validateRoomReadyUpdate(payload) {
+  if (!isPlainObject(payload)) {
+    throw new ValidationError("Payload must be an object.");
+  }
+  requireExactKeys(payload, ["ready"]);
+  if (typeof payload.ready !== "boolean") {
+    throw new ValidationError("ready must be a boolean.", "INVALID_READY_STATE");
+  }
+  return { ready: payload.ready };
+}

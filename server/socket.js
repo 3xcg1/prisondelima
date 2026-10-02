@@ -5,6 +5,7 @@ import {
   joinRoomForSocket,
   leaveRoomForSocket,
   requestRoomStartForSocket,
+  setRoomReadyForSocket,
   updateRoomVisibilityForSocket,
 } from "./room-service.js";
 import {
@@ -13,6 +14,7 @@ import {
   validateRoomCreate,
   validateRoomJoin,
   validateRoomLeave,
+  validateRoomReadyUpdate,
   validateRoomSettingsUpdate,
   validateRoomStartRequest,
 } from "./validation.js";
@@ -53,7 +55,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           hostPlayerId: room.hostPlayerId,
           activeRoomCount: roomRegistry.size,
         });
-        socket.emit("room:created", { room: serializePublicRoom(room) });
+        socket.emit("room:created", { room: serializePublicRoom(room), playerId: room.hostPlayerId });
       },
       logger,
     );
@@ -75,7 +77,8 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           playerCount: room.players.length,
         });
         io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
-        socket.emit("room:joined", { room: serializePublicRoom(room) });
+        const playerId = room.players.find((player) => player.socketId === socket.id)?.playerId;
+        socket.emit("room:joined", { room: serializePublicRoom(room), playerId });
       },
       logger,
     );
@@ -104,6 +107,27 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           activeRoomCount: roomRegistry.size,
         });
         socket.emit("room:left", { roomCode, closed: result.closed });
+      },
+      logger,
+    );
+
+    registerValidatedHandler(
+      socket,
+      "room:ready:update",
+      validateRoomReadyUpdate,
+      ({ ready }) => {
+        const room = setRoomReadyForSocket({
+          registry: roomRegistry,
+          socketId: socket.id,
+          ready,
+        });
+        const publicRoom = serializePublicRoom(room);
+        logger.info("room.player_readiness_updated", {
+          roomCode: room.code,
+          playerId: room.players.find((player) => player.socketId === socket.id)?.playerId,
+          ready,
+        });
+        io.to(room.code).emit("room:updated", { room: publicRoom });
       },
       logger,
     );
