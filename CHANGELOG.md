@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## Compatible dependency maintenance — 2026-12-05
+
+- Updated runtime transitive dependencies within existing package ranges, including body-parser, engine.io, proxy-addr, qs, socket.io-adapter and ws. Compatible development client updates were also applied. Direct dependency declarations remain intact.
+- Production-only npm audit reports zero findings. Three high development-only findings remain through the test client's ws dependency. The proposed forced breaking downgrade was left unapplied.
+- Verified the updated dependencies with 93 Node cases and 16 Chromium cases, including existing M1/M2 acceptance, shared 3/20-player gameplay, real deadlines, recovery and server replacement.
+
 ## M2 client-lifecycle corrections — 2026-11-08
 
 ### Fixed
