@@ -32,10 +32,11 @@ export function bindLobbyForms(socket) {
 
   let pendingForm = null;
   let completed = false;
+  let restarting = false;
 
   const setBusy = (busy) => {
     for (const form of forms) {
-      for (const control of form.querySelectorAll("button, input")) control.disabled = busy || completed;
+      for (const control of form.querySelectorAll("button, input")) control.disabled = busy || completed || restarting;
     }
   };
 
@@ -105,7 +106,7 @@ export function bindLobbyForms(socket) {
 
   socket.on("room:created", ({ room }) => {
     if (pendingForm?.dataset.roomForm !== "create") return;
-    showFeedback(pendingForm, `Room ${room.code} created. Share this code with the other player.`, "success");
+    showFeedback(pendingForm, `Room ${room.code} created. Share this code with the other players.`, "success");
     pendingForm = null;
     completed = true;
     setBusy(false);
@@ -130,6 +131,16 @@ export function bindLobbyForms(socket) {
     pendingForm = null;
     setBusy(false);
   };
+
+  socket.on("server:restarting", () => {
+    restarting = true;
+    setBusy(true);
+  });
+
+  socket.on("connection:ready", () => {
+    restarting = false;
+    setBusy(Boolean(pendingForm));
+  });
 
   socket.on("disconnect", () => {
     failPendingRequest("Connection lost before the request completed. Reconnect and try again.");

@@ -1,5 +1,5 @@
 /** Render server-owned room snapshots in the lobby without mutating room state. */
-export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) {
+export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomChange = () => {} } = {}) {
   const waitingRoom = document.querySelector("#waiting-room");
   if (!waitingRoom) return;
 
@@ -102,7 +102,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) 
 
   const updateMatchStatus = (room) => {
     if (room.state === "countdown") matchStatus.textContent = "Match countdown in progress…";
-    else if (room.state === "in_match") matchStatus.textContent = "Match started. Gameplay is not available yet.";
+    else if (room.state === "in_match") matchStatus.textContent = "Match in progress. All room members participate below.";
     else if (room.players.length < 3) matchStatus.textContent = `Waiting for at least 3 players (${room.players.length} joined).`;
     else if (room.players.filter((player) => player.ready && player.connected).length < 3) matchStatus.textContent = "At least 3 connected players must be ready to start.";
     else matchStatus.textContent = "At least 3 players are ready. The host can start the match.";
@@ -155,6 +155,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) 
       row.append(identity, state);
       rosterElement.append(row);
     }
+    onRoomChange({ room, playerId: currentPlayerId, recovering });
   };
 
   readyButton.addEventListener("click", () => {
@@ -228,6 +229,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) 
     recovering = false;
     onMembershipChange(true);
     saveReconnectToken(token);
+    socket.emit("room:resume:confirm", { reconnectToken: token });
     resumeRetryCount = 0;
     clearTimeout(resumeRetryTimer);
     pendingReady = null;
@@ -327,7 +329,14 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) 
     matchStatus.textContent = "";
     leaveButton.disabled = false;
     onMembershipChange(false);
+    onRoomChange({ room: null, playerId: null, recovering: false });
   };
+
+  socket.on("server:restarting", () => {
+    clearMembership();
+    waitingRoom.hidden = false;
+    noticeElement.textContent = "The server is restarting. This session has ended. Reconnect to create or join a new room.";
+  });
 
   socket.on("room:left", clearMembership);
   socket.on("room:closed", ({ roomCode }) => {
@@ -378,7 +387,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) 
       startButton.hidden = true;
       settingsForm.hidden = true;
       matchStatus.textContent = error.message || "This room can no longer be restored.";
-      noticeElement.textContent = "Room recovery is no longer available.";
+      noticeElement.textContent = "Room recovery is no longer available. Your session ended or the server restarted. Create or join a new room.";
       return;
     }
     if (pendingReady !== null) {

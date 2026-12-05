@@ -115,3 +115,37 @@ a:focus-visible {
 
 /* Author display rules must not expose hidden host controls or inactive panels. */
 [hidden] { display: none !important; }
+
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .65rem;
+  border: 1px solid #9ca3af;
+  border-radius: .4rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 3px;
+}
+
+.game-panel { min-width: 0; }
+.game-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.game-actions .action-link { flex: 1; min-height: 3rem; }
+#game-notice { min-height: 3em; font-weight: 700; }
+#game-timer { min-height: 1.5em; font-variant-numeric: tabular-nums; }
+#game-progress { width: 100%; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 1rem 0; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: .7rem; text-align: left; border-bottom: 1px solid #d1d5db; overflow-wrap: anywhere; }
+th { background: #f3f4f6; }
+#game-history-round { max-width: 16rem; }
+
+@media (max-width: 36rem) {
+  .page-shell { padding: .75rem; }
+  .card { padding: 1rem; }
+  th, td { padding: .5rem; }
+}

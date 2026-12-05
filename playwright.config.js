@@ -1,18 +1,28 @@
 import { defineConfig } from "@playwright/test";
 
+const stagingUrl = process.env.STAGING_URL;
+if (stagingUrl) {
+  const url = new URL(stagingUrl);
+  if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("STAGING_URL must be an HTTPS origin without credentials, path, query or fragment.");
+  }
+}
+
 export default defineConfig({
   testDir: "./browser-tests",
-  timeout: 50_000,
-  expect: { timeout: 8_000 },
+  testMatch: stagingUrl ? "gameplay.spec.js" : undefined,
+  grepInvert: stagingUrl ? /a real server restart/ : undefined,
+  timeout: stagingUrl ? 90_000 : 50_000,
+  expect: { timeout: stagingUrl ? 15_000 : 8_000 },
   workers: 1,
   retries: 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3107",
+    baseURL: stagingUrl || "http://127.0.0.1:3107",
     browserName: "chromium",
     trace: "retain-on-failure",
   },
-  webServer: {
+  webServer: stagingUrl ? undefined : {
     command: "npm start",
     url: "http://127.0.0.1:3107",
     reuseExistingServer: false,

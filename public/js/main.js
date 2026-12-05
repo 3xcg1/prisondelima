@@ -1,18 +1,28 @@
 import { connectToGameServer } from "./network.js";
 import { bindLobbyForms } from "./lobby.js";
+import { bindGame } from "./game.js";
 import { bindWaitingRoom } from "./waiting-room.js";
 import { showConnectionStatus, showReconnectingStatus } from "./ui.js";
 
 const socket = connectToGameServer();
 const setRoomActive = bindLobbyForms(socket);
-bindWaitingRoom(socket, { onMembershipChange: setRoomActive });
+const updateGameRoom = bindGame(socket);
+bindWaitingRoom(socket, { onMembershipChange: setRoomActive, onRoomChange: updateGameRoom });
+const retryButton = document.querySelector("#connection-retry");
+retryButton?.addEventListener("click", () => {
+  retryButton.hidden = true;
+  showConnectionStatus("Connecting to the game server. A sleeping test server can take about a minute to start…", "reconnecting");
+  socket.connect();
+});
 
 socket.on("connection:ready", ({ socketId }) => {
+  if (retryButton) retryButton.hidden = true;
   showConnectionStatus(`Connected to the game server (client ${socketId}).`, "connected");
 });
 
 socket.on("connect_error", () => {
-  showConnectionStatus("Unable to connect to the game server. Please try again.", "error");
+  showConnectionStatus("Unable to connect. A sleeping test server can take about a minute to start. Please retry.", "error");
+  if (retryButton) retryButton.hidden = false;
 });
 
 socket.on("disconnect", () => {
@@ -21,7 +31,8 @@ socket.on("disconnect", () => {
     return;
   }
 
-  showConnectionStatus("Disconnected from the game server. Please refresh to reconnect.", "error");
+  showConnectionStatus("Disconnected from the game server. Retry the connection to continue.", "error");
+  if (retryButton) retryButton.hidden = false;
 });
 
 socket.io.on("reconnect_attempt", (attempt) => {
@@ -33,5 +44,6 @@ socket.io.on("reconnect_error", () => {
 });
 
 socket.io.on("reconnect_failed", () => {
-  showConnectionStatus("Unable to reconnect to the game server. Please refresh and try again.", "error");
+  showConnectionStatus("Unable to reconnect. A sleeping test server may need about a minute. Please retry.", "error");
+  if (retryButton) retryButton.hidden = false;
 });

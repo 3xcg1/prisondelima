@@ -36,14 +36,15 @@ export function resumeRoomPlayerForSocket({ registry, socketId, reconnectToken, 
     throw new ValidationError("This connection already belongs to a room.", "ALREADY_IN_ROOM");
   }
   const reconnectTokenHash = hashReconnectToken(reconnectToken);
-  const existing = registry.findPlayerByReconnectTokenHash(reconnectTokenHash);
+  const existing = registry.findPlayerByReconnectTokenHash(reconnectTokenHash) ||
+    registry.findPlayerByPendingReconnectTokenHash(reconnectTokenHash);
   if (!existing) {
     throw new ValidationError("This reconnect link is no longer valid.", "INVALID_RECONNECT_TOKEN");
   }
   if (existing.player.socketId !== null) {
     throw new ValidationError("The previous connection is still closing. Retry room recovery shortly.", "PLAYER_STILL_CONNECTED");
   }
-  if (existing.room.state === ROOM_STATE.IN_MATCH) {
+  if (existing.room.state === ROOM_STATE.IN_MATCH && !existing.room.match) {
     throw new ValidationError("This room is no longer eligible for lobby recovery.", "ROOM_NOT_RESUMABLE");
   }
   if (!Number.isFinite(existing.player.disconnectedAt) ||
@@ -51,12 +52,23 @@ export function resumeRoomPlayerForSocket({ registry, socketId, reconnectToken, 
     throw new ValidationError("The lobby recovery window has expired.", "RECONNECT_WINDOW_EXPIRED");
   }
   const replacementToken = randomBytes(32).toString("base64url");
-  const rebound = registry.resumePlayer(socketId, reconnectTokenHash, hashReconnectToken(replacementToken));
+  const previousReconnectTokenHash = existing.player.reconnectTokenHash;
+  const rebound = registry.resumePlayer(socketId, previousReconnectTokenHash, hashReconnectToken(replacementToken));
   if (!rebound) throw new ValidationError("This reconnect link is no longer valid.", "INVALID_RECONNECT_TOKEN");
+  rebound.player.previousReconnectTokenHash = reconnectTokenHash;
   const currentHost = rebound.room.players.find((player) => player.playerId === rebound.room.hostPlayerId);
   const hostChanged = rebound.room.state !== ROOM_STATE.IN_MATCH && currentHost?.socketId === null &&
     promoteRoomHost(rebound.room, { connectedOnly: true });
-  return { ...rebound, hostChanged, reconnectToken: replacementToken, previousReconnectTokenHash: reconnectTokenHash };
+  return { ...rebound, hostChanged, reconnectToken: replacementToken, previousReconnectTokenHash };
+}
+
+export function confirmRoomRecoveryForSocket({ registry, socketId, reconnectToken }) {
+  const room = registry.getForSocket(socketId);
+  const player = room?.players.find((member) => member.socketId === socketId);
+  if (!player || player.reconnectTokenHash !== hashReconnectToken(reconnectToken)) {
+    throw new ValidationError("This reconnect credential is no longer current.", "INVALID_RECONNECT_TOKEN");
+  }
+  delete player.previousReconnectTokenHash;
 }
 
 export function expireDisconnectedRoomPlayer({ registry, reconnectTokenHash }) {
@@ -223,6 +235,17 @@ export function cancelRoomCountdown(room) {
 export function completeRoomCountdown(room) {
   if (room?.state !== ROOM_STATE.COUNTDOWN) return false;
   transitionRoomState(room, ROOM_STATE.IN_MATCH);
+  return room;
+}
+
+/** Reset only a completed/aborted match; generic backwards transitions remain illegal. */
+export function returnRoomToWaiting(room) {
+  if (room.state !== ROOM_STATE.IN_MATCH || !["finished", "aborted"].includes(room.match?.phase)) {
+    throw new ValidationError("The match must finish before returning to the lobby.", "INVALID_MATCH_PHASE");
+  }
+  delete room.match;
+  room.state = ROOM_STATE.WAITING;
+  for (const player of room.players) player.ready = false;
   return room;
 }
 

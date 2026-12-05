@@ -1,0 +1,341 @@
+import { test, expect } from "@playwright/test";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import net from "node:net";
+
+async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null) {
+  const players = [];
+  for (let index = 0; index < 3; index += 1) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    players.push({ context, page, errors });
+    await beforeNavigation(page, index);
+    await page.goto(baseURL ? new URL("/lobby.html", baseURL).href : "/lobby.html");
+    await expect(page.locator("#connection-status")).toContainText("Connected to");
+  }
+  const host = players[0].page;
+  await host.locator("#create-display-name").fill("Host");
+  await host.locator("#create-room-form button").click();
+  await expect(host.locator("#waiting-room-code")).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/);
+  const code = await host.locator("#waiting-room-code").innerText();
+  for (let index = 1; index < players.length; index += 1) {
+    const page = players[index].page;
+    await page.locator("#join-display-name").fill(`Guest ${index}`);
+    await page.locator("#join-room-code").fill(code);
+    await page.locator("#join-room-form button").click();
+    await expect(page.locator("#waiting-room-code")).toHaveText(code);
+  }
+  await host.locator("#rounds-choice").selectOption("custom");
+  await host.locator("#custom-rounds").fill(rounds);
+  await host.locator("#save-match-settings").click();
+  await expect(host.locator("#room-rounds")).toHaveText(rounds);
+  for (const { page } of players) {
+    await page.locator("#room-ready-toggle").click();
+    await expect(page.locator("#room-ready-toggle")).toHaveText("Mark not ready");
+  }
+  await expect(host.locator("#room-start")).toBeEnabled();
+  await host.locator("#room-start").click();
+  for (const { page } of players) {
+    await expect(page.locator("#game-panel")).toBeVisible();
+    await expect(page.locator("#game-cooperate")).toBeEnabled();
+  }
+  return players;
+}
+
+async function closePlayers(players) {
+  for (const { context, errors } of players) {
+    expect(errors).toEqual([]);
+    await context.close();
+  }
+}
+
+test("three browser players complete an all-pairs match and return together for another game", async ({ browser }) => {
+  const players = await openMatch(browser, "1", async (page, index) => {
+    if (index === 2) await page.setViewportSize({ width: 390, height: 844 });
+  });
+  try {
+    const [host, second, third] = players.map(({ page }) => page);
+    await host.locator("#game-cooperate").focus();
+    await host.locator("#game-cooperate").press("Enter");
+    await expect(host.locator("#game-cooperate")).toBeDisabled();
+    await expect(host.locator("#game-defect")).toBeDisabled();
+    await second.locator("#game-cooperate").click();
+    await expect(second.locator("#game-cooperate")).toBeDisabled();
+    // The unsubmitted third player still chooses while the first two remain locked.
+    await expect(third.locator("#game-cooperate")).toBeEnabled();
+    await expect(third.locator("#game-summary")).toBeHidden();
+    await third.locator("#game-defect").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-summary")).toBeVisible();
+      await expect(page.locator("#game-standings tbody tr")).toHaveCount(3);
+      await expect(page.locator("#game-history tbody tr")).toHaveCount(3);
+      await expect(page.locator("#game-history")).toContainText(/cooperate/i);
+      await expect(page.locator("#game-history")).toContainText(/defect/i);
+      await expect(page.locator("#game-standings tbody tr").filter({ hasText: "Guest 2" })).toContainText("10");
+    }
+    expect(await third.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(second.locator("#game-return")).toBeHidden();
+    await host.locator("#game-return").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-panel")).toBeHidden();
+      await expect(page.locator("#room-ready-toggle")).toHaveText("Mark ready");
+      await expect(page.locator("#room-roster li")).toHaveCount(3);
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("refresh restores an active player's locked move without resetting the round", async ({ browser }) => {
+  const players = await openMatch(browser);
+  try {
+    const [host, guest, third] = players.map(({ page }) => page);
+    await guest.locator("#game-cooperate").click();
+    await expect(guest.locator("#game-cooperate")).toBeDisabled();
+    const oldToken = await guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"));
+    await guest.reload();
+    await expect(guest.locator("#game-panel")).toBeVisible();
+    await expect.poll(() => guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"))).not.toBe(oldToken);
+    await expect(guest.locator("#game-cooperate")).toBeDisabled();
+    await expect(guest.locator("#game-defect")).toBeDisabled();
+    await expect(host.locator("#game-cooperate")).toBeEnabled();
+    await host.locator("#game-cooperate").click();
+    await third.locator("#game-defect").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-summary")).toBeVisible();
+      const recoveredHistory = page.locator("#game-history tbody tr").filter({ hasText: "Guest 1" });
+      await expect(recoveredHistory).toContainText(/cooperate/i);
+      await expect(recoveredHistory).toContainText("3");
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("a rejected choice unlocks the real controls and allows a valid submission", async ({ browser }) => {
+  let upgraded = false;
+  let rejectNextChoice = false;
+  const players = await openMatch(browser, "1", async (page, index) => {
+    if (index !== 0) return;
+    await page.routeWebSocket(/socket\.io/, (client) => {
+      const server = client.connectToServer();
+      client.onMessage((message) => {
+        const text = String(message);
+        if (text === "5") upgraded = true;
+        if (rejectNextChoice && text.startsWith('42["match:choose"')) {
+          rejectNextChoice = false;
+          server.send(text.replace('"choice":"cooperate"', '"choice":"invalid"'));
+        } else server.send(message);
+      });
+      server.onMessage((message) => client.send(message));
+    });
+  });
+  try {
+    const [host, second, third] = players.map(({ page }) => page);
+    await expect.poll(() => upgraded).toBe(true);
+    rejectNextChoice = true;
+    await host.locator("#game-cooperate").click();
+    await expect(host.locator("#game-notice")).toContainText(/choice|cooperate|defect/i);
+    await expect(host.locator("#game-cooperate")).toBeEnabled();
+    await expect(host.locator("#game-defect")).toBeEnabled();
+    await host.locator("#game-cooperate").click();
+    await second.locator("#game-cooperate").click();
+    await third.locator("#game-defect").click();
+    for (const { page } of players) await expect(page.locator("#game-summary")).toBeVisible();
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("a real server restart ends the old browser match and permits a fresh room", async ({ browser }) => {
+  const probe = net.createServer();
+  probe.listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  const address = `http://127.0.0.1:${port}`;
+  const startServer = async () => {
+    const child = spawn(process.execPath, ["server/server.js"], {
+      cwd: new URL("../", import.meta.url),
+      env: {
+        ...process.env, NODE_ENV: "test", PORT: String(port), CLIENT_ORIGIN: "",
+        MAX_ROOM_PLAYERS: "20", SOCKET_PING_INTERVAL_MS: "1000", SOCKET_PING_TIMEOUT_MS: "1000",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    await new Promise((resolve, reject) => {
+      let output = "";
+      const timer = setTimeout(() => {
+        child.kill();
+        reject(new Error(`Restart test server timed out: ${output}`));
+      }, 5_000);
+      child.once("error", (error) => { clearTimeout(timer); reject(error); });
+      child.stdout.on("data", (chunk) => {
+        output += chunk;
+        if (output.includes('"event":"server.listening"')) { clearTimeout(timer); resolve(); }
+      });
+      child.stderr.on("data", (chunk) => { output += chunk; });
+      child.once("exit", (code) => { clearTimeout(timer); reject(new Error(`Restart test server exited ${code}: ${output}`)); });
+    });
+    return child;
+  };
+  const stopServer = async (child) => {
+    if (!child || child.exitCode !== null) return;
+    const exited = once(child, "exit");
+    child.kill("SIGTERM");
+    await exited;
+  };
+  let server = await startServer();
+  let players = [];
+  try {
+    players = await openMatch(browser, "3", async () => {}, address);
+    const host = players[0].page;
+    await host.locator("#game-cooperate").click();
+    await expect(host.locator("#game-cooperate")).toBeDisabled();
+    await stopServer(server);
+    server = await startServer();
+    for (const { page } of players) {
+      await expect.poll(async () => {
+        const retry = page.locator("#connection-retry");
+        if (await retry.isVisible()) await retry.click();
+        return page.locator("#connection-status").innerText();
+      }).toContain("Connected to");
+      await expect(page.locator("#room-notice")).toContainText(/session (?:has )?ended|server restarted/i);
+      await expect(page.locator("#game-panel")).toBeHidden();
+      await expect(page.locator("#create-display-name")).toBeEnabled();
+      await expect(page.locator("#join-display-name")).toBeEnabled();
+      expect(await page.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"))).toBeNull();
+    }
+    await host.locator("#create-display-name").fill("After restart");
+    await host.locator("#create-room-form button").click();
+    await expect(host.locator("#waiting-room-code")).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/);
+    await expect(host.locator("#room-roster li")).toHaveCount(1);
+    await expect(host.locator("#game-panel")).toBeHidden();
+  } finally {
+    try {
+      await closePlayers(players);
+    } finally {
+      await stopServer(server);
+    }
+  }
+});
+
+test("a lost resume response automatically retries without losing the locked move", async ({ browser }) => {
+  let dropReply = false;
+  let replyLost = false;
+  const players = await openMatch(browser, "1", async (page, index) => {
+    if (index !== 1) return;
+    await page.route(/socket\.io\/.*transport=polling/, async (route) => {
+      if (route.request().method() !== "GET") { await route.continue(); return; }
+      const response = await route.fetch();
+      const body = await response.text();
+      if (dropReply && body.includes('42["room:resumed"')) {
+        dropReply = false;
+        replyLost = true;
+        await route.abort("failed");
+      } else await route.fulfill({ response, body });
+    });
+    await page.routeWebSocket(/socket\.io/, (client) => {
+      const server = client.connectToServer();
+      client.onMessage((message) => server.send(message));
+      server.onMessage((message) => {
+        if (dropReply && String(message).startsWith('42["room:resumed"')) {
+          dropReply = false;
+          replyLost = true;
+          void Promise.all([client.close(), server.close()]);
+        } else client.send(message);
+      });
+    });
+  });
+  try {
+    const [host, guest, third] = players.map(({ page }) => page);
+    const guestRow = guest.locator("#game-standings tbody tr").filter({ hasText: "Guest 1" });
+    const playerId = await guestRow.getAttribute("data-player-id");
+    await guest.locator("#game-cooperate").click();
+    await expect(guest.locator("#game-notice")).toContainText("locked your choice");
+    const oldToken = await guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"));
+    dropReply = true;
+    await guest.reload();
+    await expect.poll(() => replyLost).toBe(true);
+    await expect(guest.locator("#game-panel")).toBeVisible();
+    await expect(guest.locator("#game-notice")).toContainText("locked your choice");
+    await expect(guest.locator("#game-cooperate")).toBeDisabled();
+    expect(await guestRow.getAttribute("data-player-id")).toBe(playerId);
+    await expect.poll(() => guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"))).not.toBe(oldToken);
+    await expect(host.locator("#game-cooperate")).toBeEnabled();
+    await host.locator("#game-cooperate").click();
+    await third.locator("#game-defect").click();
+    for (const { page } of players) await expect(page.locator("#game-summary")).toBeVisible();
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("another player's snapshot does not unlock an in-flight choice", async ({ browser }) => {
+  let upgraded = false;
+  let holdChoice = false;
+  let deliverChoice = null;
+  const players = await openMatch(browser, "1", async (page, index) => {
+    if (index !== 0) return;
+    await page.routeWebSocket(/socket\.io/, (client) => {
+      const server = client.connectToServer();
+      client.onMessage((message) => {
+        if (message === "5") upgraded = true;
+        if (holdChoice && String(message).startsWith('42["match:choose"')) {
+          holdChoice = false;
+          deliverChoice = () => server.send(message);
+        } else server.send(message);
+      });
+      server.onMessage((message) => client.send(message));
+    });
+  });
+  try {
+    const [host, second, third] = players.map(({ page }) => page);
+    await expect.poll(() => upgraded).toBe(true);
+    holdChoice = true;
+    await host.locator("#game-cooperate").click();
+    await expect.poll(() => deliverChoice !== null).toBe(true);
+    await second.locator("#game-cooperate").click();
+    await expect(host.locator("#game-standings tbody tr").filter({ hasText: "Guest 1" })).toContainText("Locked");
+    await expect(host.locator("#game-cooperate")).toBeDisabled();
+    await expect(host.locator("#game-defect")).toBeDisabled();
+    deliverChoice();
+    await expect(host.locator("#game-notice")).toContainText("locked your choice");
+    await third.locator("#game-defect").click();
+    for (const { page } of players) await expect(page.locator("#game-summary")).toBeVisible();
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("history retains both rounds when subsequent server updates contain only new history", async ({ browser }) => {
+  const players = await openMatch(browser, "2");
+  try {
+    const [host, second, third] = players.map(({ page }) => page);
+    await host.locator("#game-cooperate").click();
+    await second.locator("#game-cooperate").click();
+    await third.locator("#game-defect").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-next")).toBeVisible();
+      await page.locator("#game-next").click();
+    }
+    for (const { page } of players) {
+      await expect(page.locator("#game-defect")).toBeEnabled();
+      await page.locator("#game-defect").click();
+    }
+    for (const { page } of players) {
+      await expect(page.locator("#game-summary")).toBeVisible();
+      await expect(page.locator("#game-history-round option")).toHaveCount(2);
+      await expect(page.locator("#game-standings tbody tr").filter({ hasText: "Guest 2" })).toContainText("12");
+      await page.locator("#game-history-round").selectOption("1");
+      await expect(page.locator("#game-history tbody tr").filter({ hasText: "Guest 1" })).toContainText("Cooperate");
+      await expect(page.locator("#game-history tbody tr").filter({ hasText: "Guest 2" })).toContainText("10");
+      await page.locator("#game-history-round").selectOption("2");
+      await expect(page.locator("#game-history tbody tr").filter({ hasText: "Guest 1" })).toContainText("Defect");
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});

@@ -4,9 +4,8 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated implementation progress:** approximately 33% using equal milestone weights. M1 is complete; M2 implementation and scoped automated/browser acceptance are verified, with user sign-off pending. M3–M6 remain unstarted.
-- **Current M2 status:** Ready for user sign-off following the client-lifecycle corrections. No required automated acceptance case is unverified. Production security/dependency review remains separate technical debt.
-- **Recommended next task:** Review and sign off M2. Before approving M3-01, clarify how 3–20-player rooms map to the specification’s two-player gameplay. Do not implement M3 automatically.
+- **Estimated implementation progress:** approximately 47% using equal milestone/task weights. M1/M2 form the protected baseline. M3 core implementation is locally verified with final online acceptance pending. M4–M6 remain unstarted.
+- **Current authorization:** The user approved M3 Option C implementation and early Render Free staging preparation. All room members actively participate in one shared all-pairs match. Service creation, deployment and charges require separate approval. Only the user performs GitHub pushes.
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -54,7 +53,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 ### Quality and documentation
 
 - [x] **M2-13: Handle lobby reconnect, unexpected disconnect, and stale events.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M2-01 through M2-12. Definition of Done: reconnect restores eligible lobby state; disconnect follows host-migration policy; stale events cannot mutate a departed room. A private, rotating reconnect token restores a waiting-room player for 30 seconds, preserving readiness and settings. Unexpected host disconnect migrates authority to the earliest-joined connected member; disconnect during countdown cancels countdown. After grace expiry, the disconnected member is removed and an empty room closes. In-match recovery remains M3-11.
-- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: integration checks cover 3–20 players, rejection of player 21, synchronized rosters/readiness, minimum-three start, leave vs unexpected disconnect, 3+ host migration, restoration identity/state/token rotation/expiry, stale credentials/sockets, countdown and in-match protections. Original corrective verification passed with 45 tests; the current suite passes 59 Node tests and 13 Chromium acceptance tests. Original live 3-client and 21-client protocol evidence is retained in the verification record.
+- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: integration checks cover 3–20 players, rejection of player 21, synchronized rosters/readiness, minimum-three start, leave vs unexpected disconnect, 3+ host migration, restoration identity/state/token rotation/expiry, stale credentials/sockets, countdown and in-match protections. Original corrective verification passed with 45 tests; the recorded M2 suite passed 59 Node tests and 13 Chromium acceptance tests. Original live 3-client and 21-client protocol evidence is retained in the verification record.
 - [x] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: host succession works with 3+ players; capacity is configurable (default 20); visible explicit leave and per-player reconnect are documented and verified; README, TODO, architecture, verification record, and CHANGELOG match revised M2; tests, syntax, and diff checks pass. The 2026-11-08 follow-up verifies real Chromium UI interactions, automatic reconnection, interrupted actions, visibility, draft preservation, and real 30-second expiry. Earlier browser-unavailable claims are historical.
 
 ### Corrective M2 — revised multiplayer acceptance (not M3)
@@ -64,7 +63,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] Add a visible Leave Room control; intentional departure removes membership immediately and does not enter the reconnect grace period.
 - [x] Automatically resume the same player with its rotating private reconnect token after transport reconnection; preserve player ID, room membership, and retained state without a new join.
 - [x] Verify 3-, 20-, and 21-client cases, synchronized roster/readiness, host migration, explicit leave vs disconnect, restore/expiry/replay rejection, and countdown lifecycle. Evidence is in `docs/milestone-2-room-model-verification.md`.
-- [x] Implement revised multiplayer acceptance and retain the original protocol evidence. The subsequent client-lifecycle audit supersedes the earlier unconditional completion claim; current M2 is ready for user sign-off and M3 remains unstarted.
+- [x] Implement revised multiplayer acceptance and retain the original protocol evidence. The subsequent client-lifecycle audit supersedes the earlier unconditional completion claim; M2 corrections were subsequently protected by checkpoint `dda3669`, and the user explicitly authorized M3.
 
 ### M2 client-lifecycle corrections — 2026-11-08
 
@@ -72,28 +71,40 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] Preserve `hidden` semantics despite author CSS and retain countdown-cancellation notices across duplicate snapshots; both were reproduced by browser acceptance.
 - [x] Load optional `.env` during start/dev with exported-variable precedence, verified by startup tests; preserve the server’s unchanged 30-second recovery policy.
 - [x] Verify all 59 Node tests and 13 real Chromium acceptance tests without skipping cases or weakening existing assertions. See `docs/milestone-2-room-model-verification.md` for scope, commands, environment and results.
-- [ ] User review/sign-off of the M2 corrections. No M3 implementation is authorized by passing acceptance tests.
+- [x] M3 implementation explicitly authorized by the user after the reviewed M2 checkpoint `dda3669`. This authorization is recorded independently of prior test results.
 
-## Milestone 3 — Authoritative gameplay (0% complete)
+## Milestone 3 — Authoritative gameplay (core implemented; final online acceptance pending)
 
 ### Game engine and synchronisation
 
-- [ ] **M3-01: Define authoritative game state and legal transitions.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-12, M2-14. Definition of Done: engine states and transition guards cover countdown, choosing, locked, reveal, next round, finished, and abort.
-- [ ] **M3-02: Implement pure Prisoner's Dilemma payoff calculation.** Priority: Critical. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M3-01. Definition of Done: all four choice pairs have tested scores and no browser determines results.
-- [ ] **M3-03: Submit and lock hidden choices server-side.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-01, M3-02, M1-06. Definition of Done: choices are private until both legal submissions; duplicate/late/invalid submissions are rejected.
-- [ ] **M3-04: Reveal choices simultaneously and synchronise score updates.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-03. Definition of Done: both players receive one ordered reveal and identical authoritative totals.
-- [ ] **M3-05: Advance rounds and persist in-memory match history.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-04. Definition of Done: round number, choice pair, payoff, and totals are retained through final round.
-- [ ] **M3-06: Implement round timers and timeout policy.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-11, M3-01. Definition of Done: a server clock emits remaining time; timeout applies documented behavior exactly once.
+- [x] **M3-01: Define authoritative game state and legal transitions.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-12, M2-14. Definition of Done: engine states and transition guards cover countdown, choosing, locked, reveal, next round, finished, and abort.
+- [x] **M3-02: Implement pure Prisoner's Dilemma payoff calculation.** Priority: Critical. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M3-01. Definition of Done: all four choice pairs have tested scores and no browser determines results.
+- [x] **M3-03: Submit and lock hidden choices server-side.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-01, M3-02, M1-06. Definition of Done: choices are private until all active participants submit or the server deadline resolves missing moves; duplicate/late/invalid submissions are rejected.
+- [x] **M3-04: Reveal choices simultaneously and synchronise score updates.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-03. Definition of Done: all active participants receive one ordered reveal and identical authoritative totals from every pairwise interaction.
+- [x] **M3-05: Advance rounds and persist in-memory match history.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-04. Definition of Done: round number, all player choices, pairwise payoff sums, and individual totals are retained through final round.
+- [x] **M3-06: Implement round timers and timeout policy.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-11, M3-01. Definition of Done: the server publishes an authoritative deadline; timeout applies documented behavior exactly once.
 
 ### Gameplay UI, integrity, and recovery
 
-- [ ] **M3-07: Build cooperate/defect controls and locked-choice UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M3-03. Definition of Done: choice controls disable after submission and never display the opponent's choice pre-reveal.
-- [ ] **M3-08: Build round reveal, scoreboard, and match-history UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-04, M3-05. Definition of Done: displayed round history and totals match server state after every reveal.
-- [ ] **M3-09: Build final match summary and return/play-again flow.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M3-05. Definition of Done: winner/tie, totals, history, and safe lobby return are shown after a final round.
-- [ ] **M3-10: Enforce anti-cheat and complete game-state validation.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-01 through M3-06. Definition of Done: client cannot choose for another player, alter scores, submit outside state, replay old events, or advance the game.
-- [ ] **M3-11: Handle in-match disconnect and reconnect recovery.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M3-01 through M3-10. Definition of Done: documented grace/forfeit policy works; reconnect gets redacted current state without leaking a hidden choice.
+- [x] **M3-07: Build cooperate/defect controls and locked-choice UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M3-03. Definition of Done: choice controls disable after submission and never display the opponent's choice pre-reveal.
+- [x] **M3-08: Build round reveal, scoreboard, and match-history UI.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-04, M3-05. Definition of Done: displayed round history and totals match server state after every reveal.
+- [x] **M3-09: Build final match summary and return/play-again flow.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M3-05. Definition of Done: winner/tie, totals, history, and safe lobby return are shown after a final round.
+- [x] **M3-10: Enforce anti-cheat and complete game-state validation.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-01 through M3-06. Definition of Done: client cannot choose for another player, alter scores, submit outside state, replay old events, or advance the game.
+- [x] **M3-11: Handle in-match disconnect and reconnect recovery.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M3-01 through M3-10. Definition of Done: documented shared pause/recovery/abort policy works; reconnect gets redacted current state without leaking a hidden choice.
 - [ ] **M3-12: Test complete matches and adverse gameplay paths.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M3-01 through M3-11. Definition of Done: tests cover all payoff pairs, simultaneous reveal, timers, duplicates, disconnects, reconnects, final round, and malformed events.
 - [ ] **M3-13: Review gameplay logs, performance, refactoring, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M3-12. Definition of Done: state transitions are traceable, no client-authoritative path remains, and project docs are updated.
+
+### M3 acceptance and staging preparation
+
+- [x] Preserve one shared fixed-roster Option C match with every room member actively participating and the existing minimum-three-ready start rule.
+- [x] Implement deadline defaults, all-player round acknowledgement, terminal return, and explicit abort policy without dropping active participants into observer roles.
+- [x] Preserve the same locked move through network recovery, including a lost credential-rotation response and receipt confirmation.
+- [x] Add incremental history delivery and retain complete history on recovery without silent truncation.
+- [x] Prepare production origin checks, resource bounds, safe health endpoint, graceful shutdown, startup retry feedback and beginner Render instructions.
+- [x] Update compatible dependencies within existing ranges and record runtime versus development-only audit findings.
+- [ ] Create/deploy Render staging after separate user approval and user-performed GitHub publication.
+- [ ] Complete online 3/20-player, independent-device/network, restart, cleanup and manual acceptance. Record exact human versus automated coverage.
+- [ ] Close M3 only after final acceptance. M3-12 and M3-13 remain open for online evidence and the final completion review. Their automated/local review portions are recorded in `docs/milestone-3-verification.md`.
 
 ## Milestone 4 — Profiles, statistics, and achievements (0% complete)
 
@@ -157,7 +168,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [ ] **M6-09: Profile and optimise browser rendering and Socket.IO traffic.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Half day. Dependencies: M6-01, M3-13. Definition of Done: measured page/render/event baseline exists and avoidable reflows, redundant events, and oversized payloads are removed.
 - [ ] **M6-10: Complete production security review.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M4-12, M5-13. Definition of Done: origin policy, headers, rate/abuse controls, dependency audit, error leakage, and data handling have documented mitigations.
 - [ ] **M6-11: Add deployment configuration for Render Free Tier.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M6-09, M6-10. Definition of Done: build/start settings, environment variables, health check, persistent-data limitations, and rollback procedure are documented and tested.
-- [ ] **M6-12: Run cross-browser, device, load, and release acceptance testing.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M6-01 through M6-11. Definition of Done: supported-browser/device matrix, two-player matches, reconnects, AI, profiles, accessibility, and production smoke tests pass.
+- [ ] **M6-12: Run cross-browser, device, load, and release acceptance testing.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M6-01 through M6-11. Definition of Done: supported-browser/device matrix, 3–20-player shared matches, reconnects, AI, profiles, accessibility, and production smoke tests pass.
 - [ ] **M6-13: Complete final refactoring, operational documentation, and release notes.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M6-12. Definition of Done: no known critical bugs remain; README, deployment/operations guide, TODO, and CHANGELOG are finalised.
 
 ## Technical debt and audit findings
@@ -174,4 +185,4 @@ Milestone requirements are tracked above: Milestone 1 includes Express, Socket.I
 
 **Approval gate:** Stop after each milestone. Obtain approval before implementing the next milestone or making architecture-breaking changes.
 
-Traceability follow-up before later milestones: leaderboard, random/behaviour matchmaking, research mode, and notifications still need explicit task allocation; do not implement them during M2.
+Traceability follow-up before later milestones: Persistent global leaderboard remains future scope. M3 includes the all-participant match leaderboard. Other pending allocations include leaderboard, random/behaviour matchmaking, research mode, and notifications still need explicit task allocation; do not implement them during M2.

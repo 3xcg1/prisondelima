@@ -1,7 +1,9 @@
 import { ValidationError } from "./errors.js";
+import { createMatchController } from "./match-service.js";
 import { ROOM_STATE, RoomRegistry, serializePublicRoom } from "./room-model.js";
 import {
   createRoomForSocket,
+  confirmRoomRecoveryForSocket,
   cancelRoomCountdown,
   completeRoomCountdown,
   disconnectRoomMemberForSocket,
@@ -43,6 +45,8 @@ function roomMetrics(room, registry) {
 export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegistry() } = {}) {
   const countdownTimers = new Map();
   const reconnectTimers = new Map();
+  const matches = createMatchController(io, logger, roomRegistry);
+  let closing = false;
 
   const broadcastCountdownTick = (roomCode, secondsRemaining) => {
     const room = roomRegistry.getByCode(roomCode);
@@ -63,6 +67,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         logger.info("room.match_started", roomMetrics(activeRoom, roomRegistry));
         io.to(roomCode).emit("room:updated", { room: publicRoom });
         io.to(roomCode).emit("room:started", { room: publicRoom });
+        matches.start(activeRoom);
       }, 1_000);
       countdownTimers.set(roomCode, timer);
       return;
@@ -72,6 +77,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
   };
 
   io.on("connection", (socket) => {
+    matches.register(socket);
     logger.info("socket.connected", { socketId: socket.id });
     socket.emit("connection:ready", { socketId: socket.id });
 
@@ -156,6 +162,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           playerId: result.player.playerId,
           reconnectToken: result.reconnectToken,
         });
+        matches.resumed(result.room);
         logger.info("room.player_resumed", {
           ...roomMetrics(result.room, roomRegistry),
           playerId: result.player.playerId,
@@ -168,10 +175,21 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
 
     registerValidatedHandler(
       socket,
+      "room:resume:confirm",
+      validateRoomResume,
+      ({ reconnectToken }) => {
+        confirmRoomRecoveryForSocket({ registry: roomRegistry, socketId: socket.id, reconnectToken });
+      },
+      logger,
+    );
+
+    registerValidatedHandler(
+      socket,
       "room:leave",
       validateRoomLeave,
       async () => {
         const result = leaveRoomForSocket({ registry: roomRegistry, socketId: socket.id });
+        matches.departed(result.room, "A participant left. The shared match has ended.");
         const roomCode = result.room.code;
         await socket.leave(roomCode);
 
@@ -259,6 +277,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
     );
 
     socket.on("disconnect", (reason) => {
+      if (closing) return;
       if (reason === "ping timeout") {
         logger.warn("socket.liveness_timeout", { socketId: socket.id });
       }
@@ -267,6 +286,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       const result = disconnectRoomMemberForSocket({ registry: roomRegistry, socketId: socket.id });
       if (!result) return;
       const { room, player } = result;
+      matches.disconnected(room);
       if (result.countdownCancelled) {
         clearTimeout(countdownTimers.get(room.code));
         countdownTimers.delete(room.code);
@@ -280,12 +300,13 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
         hostPlayerId: result.hostChanged ? room.hostPlayerId : undefined,
       });
 
-      if (room.state !== ROOM_STATE.IN_MATCH && player.reconnectTokenHash) {
+      if (player.reconnectTokenHash) {
         const reconnectTokenHash = player.reconnectTokenHash;
         const timer = setTimeout(() => {
           reconnectTimers.delete(reconnectTokenHash);
           const expired = expireDisconnectedRoomPlayer({ registry: roomRegistry, reconnectTokenHash });
           if (!expired) return;
+          matches.departed(expired.room, "A participant did not reconnect within 30 seconds. The shared match has ended.");
           if (expired.closed) {
             io.to(room.code).emit("room:closed", { roomCode: room.code, reason: "empty" });
           } else {
@@ -303,4 +324,12 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       }
     });
   });
+  return () => {
+    closing = true;
+    matches.close();
+    for (const timer of countdownTimers.values()) clearTimeout(timer);
+    for (const timer of reconnectTimers.values()) clearTimeout(timer);
+    countdownTimers.clear();
+    reconnectTimers.clear();
+  };
 }

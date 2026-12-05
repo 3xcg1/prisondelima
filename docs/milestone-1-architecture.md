@@ -1,8 +1,8 @@
 # Architecture and Ownership
 
-This document describes the implemented Milestone 1 foundation and Milestone 2 lobby. It remains smaller than the eventual project structure in `PROJECT_SPEC.md`; gameplay and later-milestone services are not created until their owning milestone begins.
+This document records the Milestone 1 foundation and Milestone 2 lobby. Current M3 additions and approved recovery/event changes are described in [M3 gameplay contract](m3-gameplay-contract.md). It remains smaller than the eventual project structure in `PROJECT_SPEC.md`; gameplay and later-milestone services are not created until their owning milestone begins.
 
-## Current structure
+## Historical M1/M2 structure
 
 ```text
 prison_dilemma/

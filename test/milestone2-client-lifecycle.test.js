@@ -100,6 +100,21 @@ test("saved-token recovery blocks forms and failed recovery releases them", () =
   assert.equal(f.el("#room-ready-toggle").disabled, true);
 });
 
+test("known server restart ends membership and keeps forms paused until a new connection", () => {
+  const f = fixture();
+  f.identity();
+  f.trigger("server:restarting", { message: "Restarting" });
+  assert.equal(f.token(), null);
+  assert.match(f.el("#room-notice").textContent, /session has ended/);
+  assert.equal(f.input.disabled, true);
+  f.disconnect();
+  assert.equal(f.input.disabled, true);
+  assert.match(f.el("#room-notice").textContent, /session has ended/);
+  f.trigger("connection:ready", { socketId: "replacement-socket" });
+  assert.equal(f.input.disabled, false);
+  assert.equal(f.emitted.some(({ event }) => event === "room:resume"), false);
+});
+
 for (const [name, selector, action] of [
   ["readiness", "#room-ready-toggle", "click"],
   ["settings", "#match-settings-form", "submit"],
@@ -116,7 +131,8 @@ for (const [name, selector, action] of [
     assert.equal(f.el("#room-ready-toggle").disabled, false);
     assert.equal(f.el("#save-match-settings").disabled, false);
     assert.equal(f.el("#room-start").disabled, false);
-    assert.equal(f.emitted.length, sent);
+    assert.equal(f.emitted.filter(({ event }) => event !== "room:resume:confirm").length, sent);
+    assert.deepEqual(f.emitted.at(-1), { event: "room:resume:confirm", payload: { reconnectToken: "private-token" } });
   });
 }
 

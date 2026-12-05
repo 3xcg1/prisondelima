@@ -14,9 +14,10 @@
         </nav>
 
         <section class="card" aria-labelledby="page-title">
-          <p class="eyebrow">Multiplayer lobby</p>
+          <p class="eyebrow">Multiplayer lobby · Testing version</p>
           <h1 id="page-title">Start a room</h1>
           <p id="connection-status" class="status" role="status">Connecting to the game server…</p>
+          <button class="action-link" id="connection-retry" type="button" hidden>Retry connection</button>
 
           <nav class="action-grid" aria-label="Room options">
             <a class="action-card" href="#create-room">
@@ -42,6 +43,7 @@
           <button class="action-link" id="room-start" type="button" hidden disabled>Start match</button>
           <section class="match-settings" aria-labelledby="match-settings-title">
             <h3 id="match-settings-title">Match settings</h3>
+            <p class="field-help">Every room member participates in the shared match when the host starts.</p>
             <p>Rounds: <strong id="room-rounds">5</strong></p>
             <p>Visibility: <strong id="room-visibility">Private</strong></p>
             <p>Turn timer: <strong id="room-turn-timer">No timer</strong></p>
@@ -65,6 +67,48 @@
               </select>
               <button class="action-link" id="save-match-settings" type="submit">Save settings</button>
             </form>
+          </section>
+        </section>
+
+        <section class="card game-panel" id="game-panel" aria-labelledby="game-title" tabindex="-1" hidden>
+          <h2 id="game-title">Shared match</h2>
+          <p id="game-round"></p>
+          <progress id="game-progress" aria-label="Completed rounds" max="1" value="0"></progress>
+          <p id="game-notice" role="status" aria-live="polite"></p>
+          <p id="game-timer"></p>
+          <div class="game-actions" aria-label="Your choice">
+            <button class="action-link" id="game-cooperate" type="button" disabled>Cooperate</button>
+            <button class="action-link" id="game-defect" type="button" disabled>Defect</button>
+          </div>
+          <p class="field-help">Your single hidden choice plays against every other player. At the turn deadline, a missing choice becomes Defect. A connection interruption pauses the match for up to 30 seconds. Leaving or recovery expiry ends the match for everyone.</p>
+          <button class="action-link" id="game-next" type="button" hidden>Next round</button>
+          <button class="action-link" id="game-end" type="button" hidden>End match</button>
+          <button class="action-link" id="game-return" type="button" hidden>Return to waiting room</button>
+          <h3>Leaderboard</h3>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Match leaderboard">
+            <table id="game-standings">
+              <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Choice status</th><th scope="col">Score</th><th scope="col">Rounds won</th><th scope="col">Tied</th><th scope="col">Lost</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <section id="game-summary" aria-labelledby="game-summary-title" hidden>
+            <h3 id="game-summary-title">Match results</h3>
+            <p id="game-result"></p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Player match statistics">
+              <table><thead><tr><th scope="col">Player</th><th scope="col">Cooperate</th><th scope="col">Defect</th><th scope="col">Average points</th><th scope="col">Longest cooperation streak</th><th scope="col">Longest defection streak</th></tr></thead><tbody id="game-statistics"></tbody></table>
+            </div>
+          </section>
+          <section id="game-history-section" aria-labelledby="game-history-title" hidden>
+            <h3 id="game-history-title">Round history</h3>
+            <label for="game-history-round">Completed round</label>
+            <select id="game-history-round"></select>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Selected round results">
+              <table id="game-history"><thead><tr><th scope="col">Player</th><th scope="col">Move</th><th scope="col">Round points</th><th scope="col">Running total</th></tr></thead><tbody></tbody></table>
+            </div>
+            <h4>Your pairwise results</h4>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Your pairwise results for this round">
+              <table><thead><tr><th scope="col">Opponent</th><th scope="col">Their move</th><th scope="col">Your points</th><th scope="col">Their points</th></tr></thead><tbody id="game-pairs"></tbody></table>
+            </div>
           </section>
         </section>
 

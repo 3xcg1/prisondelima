@@ -242,7 +242,9 @@ test("four-player lobby enforces three ready players, cancels on leave, then sta
   await join(players[3].page, code, "Returning fourth");
   await host.locator("#room-start").click();
   for (const { page } of players) {
-    await expect(page.locator("#match-status")).toContainText("Gameplay is not available yet");
+    await expect(page.locator("#match-status")).toContainText("Match in progress");
+    await expect(page.locator("#game-panel")).toBeVisible();
+    await expect(page.locator("#game-standings tbody tr")).toHaveCount(4);
     await expect(page.locator("#room-ready-toggle")).toBeDisabled();
     await expect(page.locator("#room-roster li")).toHaveCount(4);
   }

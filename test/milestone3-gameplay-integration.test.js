@@ -1,0 +1,360 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import net from "node:net";
+import test, { before, after } from "node:test";
+import { io } from "socket.io-client";
+
+let server;
+let address;
+
+function event(socket, name, predicate = () => true, timeout = 6_000) {
+  return new Promise((resolve, reject) => {
+    const listener = (payload) => {
+      if (!predicate(payload)) return;
+      clearTimeout(timer);
+      socket.off(name, listener);
+      resolve(payload);
+    };
+    const timer = setTimeout(() => {
+      socket.off(name, listener);
+      reject(new Error(`Timed out waiting for ${name}`));
+    }, timeout);
+    socket.on(name, listener);
+  });
+}
+
+before(async () => {
+  const probe = net.createServer();
+  probe.listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  address = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, ["server/server.js"], {
+    cwd: new URL("../", import.meta.url),
+    env: { ...process.env, NODE_ENV: "test", PORT: String(port), MAX_ROOM_PLAYERS: "20" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  await new Promise((resolve, reject) => {
+    let output = "";
+    const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${output}`)), 5_000);
+    server.once("error", (error) => { clearTimeout(timer); reject(error); });
+    server.stdout.on("data", (chunk) => {
+      output += chunk;
+      if (output.includes('"event":"server.listening"')) { clearTimeout(timer); resolve(); }
+    });
+    server.stderr.on("data", (chunk) => { output += chunk; });
+    server.once("exit", (code) => { clearTimeout(timer); reject(new Error(`Server exited ${code}: ${output}`)); });
+  });
+});
+
+after(async () => {
+  if (server && server.exitCode === null) {
+    const exited = once(server, "exit");
+    server.kill();
+    await exited;
+  }
+});
+
+async function connect(t) {
+  const socket = io(address, { autoConnect: false, reconnection: false, transports: ["websocket"] });
+  t.after(() => socket.close());
+  const ready = event(socket, "connection:ready");
+  socket.connect();
+  await ready;
+  const player = { socket, snapshots: [], latest: null };
+  socket.on("match:state", ({ match }) => { player.snapshots.push(match); player.latest = match; });
+  return player;
+}
+
+async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null) {
+  const players = [];
+  for (let index = 0; index < count; index += 1) players.push(await connect(t));
+  const created = event(players[0].socket, "room:created");
+  players[0].socket.emit("room:create", { displayName: "Player 1" });
+  const initial = await created;
+  Object.assign(players[0], { playerId: initial.playerId, reconnectToken: initial.reconnectToken });
+  for (let index = 1; index < count; index += 1) {
+    const joined = event(players[index].socket, "room:joined");
+    players[index].socket.emit("room:join", { roomCode: initial.room.code, displayName: `Player ${index + 1}` });
+    const identity = await joined;
+    Object.assign(players[index], { playerId: identity.playerId, reconnectToken: identity.reconnectToken });
+  }
+  const settings = event(players[0].socket, "room:settings:updated");
+  players[0].socket.emit("room:settings:update", { rounds, turnTimerSeconds });
+  await settings;
+  // Preserve the M2 minimum-ready gate while proving every room member participates.
+  for (const player of players.slice(0, 3)) {
+    const updated = event(player.socket, "room:updated", ({ room }) => room.players.find((member) => member.playerId === player.playerId)?.ready);
+    player.socket.emit("room:ready:update", { ready: true });
+    await updated;
+  }
+  const starting = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "choosing"));
+  players[0].socket.emit("room:start", {});
+  await Promise.all(starting);
+  return { players, code: initial.room.code };
+}
+
+function choose(player, choice, round = player.latest.round) {
+  player.socket.emit("match:choose", { matchId: player.latest.matchId, round, choice });
+}
+
+async function rejected(player, name, payload) {
+  const failure = event(player.socket, "app:error");
+  player.socket.emit(name, payload);
+  const { error } = await failure;
+  assert.equal(typeof error.code, "string");
+  assert.equal(typeof error.message, "string");
+  assert.equal("stack" in error, false);
+  return error;
+}
+
+test("three active players resolve every pair, share final results, and can return to the lobby", async (t) => {
+  const { players } = await matchRoom(t, 3);
+  const final = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "finished"));
+  choose(players[0], "cooperate");
+  choose(players[1], "cooperate");
+  choose(players[2], "defect");
+  const snapshots = (await Promise.all(final)).map(({ match }) => match);
+  const expected = { [players[0].playerId]: 3, [players[1].playerId]: 3, [players[2].playerId]: 10 };
+  for (const match of snapshots) {
+    assert.equal(match.history.length, 1);
+    assert.deepEqual(match.history[0].points, expected);
+    assert.deepEqual(Object.fromEntries(match.players.map((player) => [player.playerId, player.score])), expected);
+    assert.deepEqual(match.history, snapshots[0].history);
+    assert.equal(match.revision, snapshots[0].revision);
+  }
+  await rejected(players[1], "match:return", { matchId: snapshots[0].matchId });
+  const waiting = players.map((player) => event(player.socket, "room:updated", ({ room }) => room.state === "waiting"));
+  players[0].socket.emit("match:return", { matchId: snapshots[0].matchId });
+  for (const { room } of await Promise.all(waiting)) {
+    assert.equal(room.players.length, 3);
+    assert.ok(room.players.every((player) => !player.ready));
+  }
+});
+
+test("twenty active players keep choices hidden through submission nineteen and resolve exactly once", async (t) => {
+  const { players } = await matchRoom(t, 20);
+  const beforeFinal = event(players[19].socket, "match:state", ({ match }) => match.players.filter((player) => player.submitted).length === 19);
+  for (const player of players.slice(0, 19)) choose(player, "cooperate");
+  const { match: hidden } = await beforeFinal;
+  assert.equal(hidden.phase, "choosing");
+  assert.equal(hidden.history.length, 0);
+  assert.equal(hidden.ownChoice, null);
+  assert.ok(hidden.players.every((player) => !Object.hasOwn(player, "choice")));
+  assert.equal(JSON.stringify(hidden).includes('"cooperate"'), false);
+  const final = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "finished"));
+  choose(players[19], "defect");
+  const results = (await Promise.all(final)).map(({ match }) => match);
+  for (const match of results) {
+    assert.equal(match.players.length, 20);
+    assert.equal(match.history.length, 1);
+    assert.equal(Object.keys(match.history[0].choices).length, 20);
+    assert.deepEqual(match.history, results[0].history);
+    for (const player of match.players) assert.equal(player.score, player.playerId === players[19].playerId ? 95 : 54);
+  }
+  await rejected(players[19], "match:choose", { matchId: results[0].matchId, round: 1, choice: "defect" });
+  assert.equal(players[19].latest.history.length, 1);
+});
+
+test("gameplay rejects forged, extra, stale, duplicate, wrong-room and unauthorized requests", async (t) => {
+  const { players } = await matchRoom(t, 3, 2);
+  const [host, guest, third] = players;
+  const payload = { matchId: host.latest.matchId, round: 1, choice: "cooperate" };
+  for (const invalid of [
+    { ...payload, playerId: guest.playerId },
+    { ...payload, score: 999 },
+    { ...payload, choice: "invalid" },
+    { ...payload, matchId: "unrelated-match" },
+    { ...payload, round: 2 },
+  ]) await rejected(host, "match:choose", invalid);
+  const outsider = await connect(t);
+  const outsideRoom = event(outsider.socket, "room:created");
+  outsider.socket.emit("room:create", { displayName: "Different room" });
+  await outsideRoom;
+  await rejected(outsider, "match:choose", payload);
+  await rejected(guest, "match:next", { matchId: payload.matchId, round: 1 });
+  const locked = event(host.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
+  choose(host, "cooperate");
+  await locked;
+  await rejected(host, "match:choose", { ...payload, choice: "defect" });
+  const reveal = event(host.socket, "match:state", ({ match }) => match.phase === "reveal");
+  choose(guest, "cooperate");
+  choose(third, "defect");
+  const { match: firstReveal } = await reveal;
+  assert.equal(firstReveal.historyOffset, 0);
+  assert.equal(firstReveal.completedRounds, 1);
+  const advance = players.map((player) => event(player.socket, "match:state", ({ match }) => match.round === 2 && match.phase === "choosing"));
+  const waitingForThird = event(host.socket, "match:state", ({ match }) => match.players.filter((player) => player.acknowledged).length === 2);
+  host.socket.emit("match:next", { matchId: payload.matchId, round: 1 });
+  guest.socket.emit("match:next", { matchId: payload.matchId, round: 1 });
+  const { match: waiting } = await waitingForThird;
+  assert.equal(waiting.phase, "reveal");
+  assert.equal(waiting.round, 1);
+  third.socket.emit("match:next", { matchId: payload.matchId, round: 1 });
+  await Promise.all(advance);
+  await rejected(host, "match:choose", payload);
+  const finished = event(host.socket, "match:state", ({ match }) => match.phase === "finished");
+  for (const player of players) choose(player, "defect", 2);
+  const { match } = await finished;
+  assert.equal(match.historyOffset, 1);
+  assert.equal(match.completedRounds, 2);
+  assert.equal(match.history.length, 1);
+  assert.equal(match.history[0].round, 2);
+  assert.deepEqual(match.history[0].points, Object.fromEntries(players.map((player) => [player.playerId, 2])));
+  const reconstructed = [...firstReveal.history, ...match.history];
+  assert.deepEqual(reconstructed.map((round) => round.round), [1, 2]);
+  for (const player of match.players) assert.equal(player.score, reconstructed[1].totals[player.playerId]);
+});
+
+test("a disconnected player resumes the same match and locked choice with private redacted state", async (t) => {
+  const { players } = await matchRoom(t, 3);
+  const [host, guest, third] = players;
+  const locked = event(guest.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
+  choose(guest, "cooperate");
+  const { match: original } = await locked;
+  const paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  guest.socket.close();
+  await paused;
+  const restored = await connect(t);
+  const resumed = event(restored.socket, "room:resumed");
+  const recovered = event(restored.socket, "match:state", ({ match }) => match.phase === "choosing");
+  restored.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
+  const identity = await resumed;
+  const { match } = await recovered;
+  assert.equal(identity.playerId, guest.playerId);
+  assert.notEqual(identity.reconnectToken, guest.reconnectToken);
+  assert.equal(match.matchId, original.matchId);
+  assert.equal(match.round, 1);
+  assert.equal(match.ownChoice, "cooperate");
+  assert.equal(match.history.length, 0);
+  assert.ok(match.players.every((player) => !Object.hasOwn(player, "choice")));
+  await rejected(restored, "match:choose", { matchId: match.matchId, round: 1, choice: "defect" });
+  const stale = await connect(t);
+  await rejected(stale, "room:resume", { reconnectToken: guest.reconnectToken });
+  const finished = event(host.socket, "match:state", ({ match: state }) => state.phase === "finished");
+  choose(host, "cooperate");
+  choose(third, "defect");
+  const { match: result } = await finished;
+  assert.equal(result.history[0].choices[guest.playerId], "cooperate");
+});
+
+test("explicit departure aborts the fixed-roster match and remaining players can reset safely", async (t) => {
+  const { players } = await matchRoom(t, 3);
+  const [host, guest] = players;
+  const aborted = event(host.socket, "match:state", ({ match }) => match.phase === "aborted");
+  const left = event(guest.socket, "room:left");
+  guest.socket.emit("room:leave", {});
+  await left;
+  const { match } = await aborted;
+  assert.equal(match.players.length, 3);
+  assert.equal(match.history.length, 0);
+  assert.equal(typeof match.reason, "string");
+  const waiting = event(host.socket, "room:updated", ({ room }) => room.state === "waiting");
+  host.socket.emit("match:return", { matchId: match.matchId });
+  assert.equal((await waiting).room.players.length, 2);
+});
+
+test("a lost resume reply can retry its previous token until the replacement is confirmed", async (t) => {
+  const { players } = await matchRoom(t, 3);
+  const [host, guest] = players;
+  const locked = event(guest.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
+  choose(guest, "cooperate");
+  const original = (await locked).match;
+  let paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  guest.socket.close();
+  await paused;
+  const interrupted = await connect(t);
+  const firstReply = event(interrupted.socket, "room:resumed");
+  interrupted.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
+  await firstReply;
+  // Simulate a client which never saved or confirmed the rotated credential.
+  paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  interrupted.socket.close();
+  await paused;
+  const retried = await connect(t);
+  const identity = event(retried.socket, "room:resumed");
+  const recovered = event(retried.socket, "match:state", ({ match }) => match.phase === "choosing");
+  retried.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
+  const replacement = await identity;
+  const { match } = await recovered;
+  assert.equal(replacement.playerId, guest.playerId);
+  assert.equal(match.matchId, original.matchId);
+  assert.equal(match.ownChoice, "cooperate");
+  retried.socket.emit("room:resume:confirm", { reconnectToken: replacement.reconnectToken });
+  const barrier = event(retried.socket, "connection:acknowledged");
+  retried.socket.emit("connection:ack", { socketId: retried.socket.id });
+  await barrier;
+  paused = event(host.socket, "match:state", ({ match: state }) => state.phase === "paused");
+  retried.socket.close();
+  await paused;
+  const stale = await connect(t);
+  const error = await rejected(stale, "room:resume", { reconnectToken: guest.reconnectToken });
+  assert.equal(error.code, "INVALID_RECONNECT_TOKEN");
+});
+
+test("partial recovery stays paused and a missing participant's real 30-second expiry aborts everyone", async (t) => {
+  const { players } = await matchRoom(t, 3);
+  const [host, guest, third] = players;
+  let paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  guest.socket.close();
+  await paused;
+  paused = event(host.socket, "room:updated", ({ room }) => room.players.filter((player) => !player.connected).length === 2);
+  third.socket.close();
+  await paused;
+  const restored = await connect(t);
+  const resumed = event(restored.socket, "room:resumed");
+  const stillPaused = event(restored.socket, "match:state", ({ match }) => match.phase === "paused");
+  restored.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
+  assert.equal((await resumed).playerId, guest.playerId);
+  assert.equal((await stillPaused).match.players.length, 3);
+  await rejected(host, "match:choose", { matchId: host.latest.matchId, round: 1, choice: "cooperate" });
+  const aborted = event(host.socket, "match:state", ({ match }) => match.phase === "aborted", 35_000);
+  const { match } = await aborted;
+  assert.equal(match.players.length, 3);
+  assert.equal(match.history.length, 0);
+  assert.equal(typeof match.reason, "string");
+  const late = await connect(t);
+  await rejected(late, "room:resume", { reconnectToken: third.reconnectToken });
+});
+
+test("unlimited match ends only through the host after a completed shared reveal", async (t) => {
+  const { players } = await matchRoom(t, 3, null);
+  const [host, guest] = players;
+  await rejected(host, "match:end", { matchId: host.latest.matchId });
+  const revealed = event(host.socket, "match:state", ({ match }) => match.phase === "reveal");
+  for (const player of players) choose(player, "cooperate");
+  const { match } = await revealed;
+  await rejected(guest, "match:end", { matchId: match.matchId });
+  const finished = event(host.socket, "match:state", ({ match: state }) => state.phase === "finished");
+  host.socket.emit("match:end", { matchId: match.matchId });
+  const result = (await finished).match;
+  assert.equal(result.historyOffset, 1);
+  assert.equal(result.completedRounds, 1);
+  assert.deepEqual(result.history, []);
+  assert.equal(match.history.length, 1);
+  assert.deepEqual(match.history[0].points, Object.fromEntries(players.map((player) => [player.playerId, 6])));
+  assert.ok(result.players.every((player) => player.score === 6 && player.rank === 1));
+});
+
+test("the real server deadline supplies missing Defect moves once and publishes identical results", async (t) => {
+  const { players } = await matchRoom(t, 3, 1, 30);
+  const [host, guest, third] = players;
+  const final = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "finished", 35_000));
+  const locked = event(host.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
+  choose(host, "cooperate");
+  const { match: choosing } = await locked;
+  assert.equal(choosing.phase, "choosing");
+  assert.equal(choosing.history.length, 0);
+  assert.equal(typeof choosing.deadline, "number");
+  const snapshots = (await Promise.all(final)).map(({ match }) => match);
+  for (const match of snapshots) {
+    assert.equal(match.history.length, 1);
+    assert.deepEqual(new Set(match.history[0].timedOutPlayerIds), new Set([guest.playerId, third.playerId]));
+    assert.deepEqual(match.history[0].points, { [host.playerId]: 0, [guest.playerId]: 6, [third.playerId]: 6 });
+    assert.deepEqual(match.history, snapshots[0].history);
+  }
+  await rejected(guest, "match:choose", { matchId: snapshots[0].matchId, round: 1, choice: "cooperate" });
+  for (const player of players) assert.equal(player.snapshots.filter((match) => match.phase === "finished").length, 1);
+});

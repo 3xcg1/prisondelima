@@ -23,6 +23,15 @@ function requireExactKeys(payload, expectedKeys) {
 export function registerValidatedHandler(socket, eventName, validate, handler, logger) {
   socket.on(eventName, async (payload) => {
     try {
+      const now = Date.now();
+      const window = socket.data.eventWindow;
+      if (!window || now - window.startedAt >= 10_000) {
+        socket.data.eventWindow = { startedAt: now, count: 0 };
+      }
+      socket.data.eventWindow.count += 1;
+      if (socket.data.eventWindow.count > 120) {
+        throw new ValidationError("Too many requests. Wait a moment and try again.", "RATE_LIMITED");
+      }
       const validPayload = validate(payload);
       await handler(validPayload);
     } catch (error) {
@@ -35,9 +44,41 @@ export function registerValidatedHandler(socket, eventName, validate, handler, l
         event: eventName,
         code: clientError.code,
       });
-      socket.emit("app:error", { error: { code: clientError.code, message: clientError.message } });
+      const response = { error: { code: clientError.code, message: clientError.message } };
+      if (eventName.startsWith("match:")) response.event = eventName;
+      socket.emit("app:error", response);
     }
   });
+}
+
+function validateMatchPayload(payload, extraKeys) {
+  if (!isPlainObject(payload)) throw new ValidationError("Payload must be an object.");
+  requireExactKeys(payload, ["matchId", ...extraKeys]);
+  if (typeof payload.matchId !== "string" || payload.matchId.length < 1 || payload.matchId.length > 100) {
+    throw new ValidationError("A valid match ID is required.", "INVALID_MATCH_ID");
+  }
+  if (extraKeys.includes("round") && (!Number.isSafeInteger(payload.round) || payload.round < 1)) {
+    throw new ValidationError("A valid round is required.", "STALE_ROUND");
+  }
+  return payload;
+}
+
+export function validateMatchChoice(payload) {
+  validateMatchPayload(payload, ["round", "choice"]);
+  if (!["cooperate", "defect"].includes(payload.choice)) {
+    throw new ValidationError("Choose cooperate or defect.", "INVALID_CHOICE");
+  }
+  return { matchId: payload.matchId, round: payload.round, choice: payload.choice };
+}
+
+export function validateMatchNext(payload) {
+  validateMatchPayload(payload, ["round"]);
+  return { matchId: payload.matchId, round: payload.round };
+}
+
+export function validateMatchIdentity(payload) {
+  validateMatchPayload(payload, []);
+  return { matchId: payload.matchId };
 }
 
 export function validateConnectionAcknowledgement(payload) {

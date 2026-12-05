@@ -1,0 +1,145 @@
+import { randomUUID } from "node:crypto";
+import { ValidationError } from "./errors.js";
+import {
+  createMatch, submitChoice, expireTurn, acknowledgeRound, pauseMatch,
+  resumeMatch, abortMatch, endMatch, serializeMatch,
+} from "./gameEngine.js";
+import { requireRoomHost, returnRoomToWaiting } from "./room-service.js";
+import { serializePublicRoom } from "./room-model.js";
+import {
+  registerValidatedHandler, validateMatchChoice, validateMatchNext, validateMatchIdentity,
+} from "./validation.js";
+
+/** Coordinate engine state with transport. Hidden state is projected per member. */
+export function createMatchController(io, logger, registry) {
+  const turnTimers = new Map();
+  const publishedTransitions = new WeakMap();
+
+  function clearTurnTimer(roomCode) {
+    clearTimeout(turnTimers.get(roomCode));
+    turnTimers.delete(roomCode);
+  }
+
+  function publish(room) {
+    if (!room.match) return;
+    const match = room.match;
+    const transition = `${match.phase}:${match.round}:${match.history.length}`;
+    if (publishedTransitions.get(match) !== transition) {
+      logger.info("match.state_changed", {
+        roomCode: room.code, matchId: match.matchId, phase: match.phase,
+        round: match.round, completedRounds: match.history.length, playerCount: match.players.length,
+      });
+      publishedTransitions.set(match, transition);
+    }
+    for (const player of room.players) {
+      if (player.socketId) {
+        const socket = io.sockets.sockets.get(player.socketId);
+        if (!socket) continue;
+        const previous = socket.data.matchHistory;
+        const historyOffset = previous?.matchId === match.matchId ? previous.count : 0;
+        socket.emit("match:state", { match: serializeMatch(match, player.playerId, { historyOffset }) });
+        socket.data.matchHistory = { matchId: match.matchId, count: match.history.length };
+      }
+    }
+  }
+
+  function scheduleTurn(room) {
+    clearTurnTimer(room.code);
+    const match = room.match;
+    if (!match || match.phase !== "choosing" || match.deadline === null) return;
+    const { matchId, round, deadline } = match;
+    const timer = setTimeout(() => {
+      turnTimers.delete(room.code);
+      const current = registry.getByCode(room.code);
+      if (current?.match !== match || match.matchId !== matchId || match.round !== round ||
+          match.phase !== "choosing" || match.deadline !== deadline) return;
+      expireTurn(match, Date.now());
+      publish(current);
+      scheduleTurn(current);
+    }, Math.max(0, deadline - Date.now()));
+    timer.unref?.();
+    turnTimers.set(room.code, timer);
+  }
+
+  function start(room) {
+    room.match = createMatch({ matchId: randomUUID(), players: room.players, settings: room.settings });
+    if (room.players.some((player) => !player.socketId)) pauseMatch(room.match);
+    publish(room);
+    scheduleTurn(room);
+  }
+
+  function disconnected(room) {
+    if (!room.match) return;
+    pauseMatch(room.match);
+    clearTurnTimer(room.code);
+    publish(room);
+  }
+
+  function resumed(room) {
+    if (!room.match) return;
+    if (room.players.every((player) => player.socketId)) resumeMatch(room.match);
+    publish(room);
+    scheduleTurn(room);
+  }
+
+  function departed(room, reason) {
+    if (!room.match) return;
+    abortMatch(room.match, reason);
+    clearTurnTimer(room.code);
+    publish(room);
+  }
+
+  function memberMatch(socket, matchId) {
+    const room = registry.getForSocket(socket.id);
+    const player = room?.players.find((entry) => entry.socketId === socket.id);
+    if (!player || !room.match) throw new ValidationError("You are not in an active match.", "NOT_IN_MATCH");
+    if (room.match.matchId !== matchId) throw new ValidationError("This match is no longer current.", "STALE_MATCH");
+    return { room, player, match: room.match };
+  }
+
+  function register(socket) {
+    registerValidatedHandler(socket, "match:choose", validateMatchChoice, (payload) => {
+      const { room, player, match } = memberMatch(socket, payload.matchId);
+      // A delayed callback cannot extend a deadline. Resolve before rejecting a late move.
+      if (match.phase === "choosing" && match.deadline !== null && Date.now() >= match.deadline) {
+        expireTurn(match);
+        publish(room);
+        scheduleTurn(room);
+        throw new ValidationError("The turn deadline has passed.", "TURN_EXPIRED");
+      }
+      submitChoice(match, player.playerId, payload);
+      publish(room);
+      scheduleTurn(room);
+    }, logger);
+
+    registerValidatedHandler(socket, "match:next", validateMatchNext, (payload) => {
+      const { room, player, match } = memberMatch(socket, payload.matchId);
+      acknowledgeRound(match, player.playerId, payload);
+      publish(room);
+      scheduleTurn(room);
+    }, logger);
+
+    registerValidatedHandler(socket, "match:end", validateMatchIdentity, ({ matchId }) => {
+      const { room, match } = memberMatch(socket, matchId);
+      requireRoomHost(registry, socket.id);
+      endMatch(match);
+      publish(room);
+      scheduleTurn(room);
+    }, logger);
+
+    registerValidatedHandler(socket, "match:return", validateMatchIdentity, ({ matchId }) => {
+      const { room } = memberMatch(socket, matchId);
+      requireRoomHost(registry, socket.id);
+      returnRoomToWaiting(room);
+      clearTurnTimer(room.code);
+      io.to(room.code).emit("room:updated", { room: serializePublicRoom(room) });
+    }, logger);
+  }
+
+  function close() {
+    for (const timer of turnTimers.values()) clearTimeout(timer);
+    turnTimers.clear();
+  }
+
+  return { start, disconnected, resumed, departed, register, close };
+}

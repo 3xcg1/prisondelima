@@ -244,7 +244,7 @@ Players Lock Choices
 
 ↓
 
-Both Choices Submitted
+All Participants Submitted or Server Deadline Reached
 
 ↓
 
@@ -278,6 +278,19 @@ Return to Lobby or Play Again
 ====================================================
 GAME STATES
 ====================================================
+
+
+M3 uses the approved Option C architecture. One shared match includes every room member in a fixed active roster. Each player locks one hidden Cooperate or Defect move per round. That move applies against every other participant. The server evaluates every unordered pair exactly once and sums each player's pairwise points. Default capacity remains 20 and minimum start eligibility remains three connected ready players. Existing configurable capacity remains supported.
+
+All players share choosing, reveal, paused, finished and aborted phases. A player's locked status is public, while their move remains private until round resolution. The final configured round resolves directly to finished. Every participant acknowledges a reveal before the next shared round. Missing choices at an enabled server deadline become Defect and are labelled as timeouts. No-timer rounds wait for every choice. The host can end unlimited matches after a completed reveal.
+
+Temporary disconnection pauses the entire match and remaining turn time for recovery. The same player, match, round and locked choice can resume within the existing 30-second credential window. All disconnected participants must return before play resumes. Expiry or explicit departure aborts the shared match while retaining completed-round standings. Server restart or redeployment loses process-local state and ends affected sessions. Clients clearly release obsolete recovery state and permit a new room.
+
+The in-match leaderboard includes every participant, with equal scores sharing competition rank. A unique round-score leader records a round win, shared leaders record a round tie, and lower scorers record a round loss. Rates and streaks describe completed resolved moves, including disclosed timeout defaults.
+
+M3 incrementally presents gameplay inside the existing lobby page using separate game and scoreboard modules. This preserves one Socket.IO connection and its private tab-scoped recovery credential. The target game.html page can be introduced through a later approved navigation change.
+
+Render staging preparation is authorized during M3. Service creation, deployment and spending require separate approval. The coordinator may make reviewed local commits. GitHub pushes are performed exclusively by the user.
 
 
 
@@ -335,7 +348,7 @@ Display:
 
 Do NOT reveal the move.
 
-When both players have submitted:
+When all participants have submitted or the server deadline resolves missing choices:
 
 Reveal
 
@@ -751,8 +764,8 @@ Definition of Done
 
 A milestone is complete only when:
 
-- Two players can complete an entire match successfully.
-- Hidden choices remain hidden until both players have submitted.
+- All 3–20 active players can complete one shared match successfully.
+- Hidden choices remain hidden until all participants submit or the server deadline resolves the round.
 - Simultaneous reveal works correctly.
 - Score calculation follows the Prisoner's Dilemma payoff matrix.
 - The scoreboard updates correctly after every round.

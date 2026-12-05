@@ -1,0 +1,203 @@
+import { formatMove, renderStandings, renderSummary, renderRoundHistory } from "./scoreboard.js";
+
+/** Bind one shared match to the existing room connection and private identity. */
+export function bindGame(socket) {
+  const panel = document.querySelector("#game-panel");
+  if (!panel) return () => {};
+  const find = (selector) => panel.querySelector(selector);
+  const notice = find("#game-notice");
+  const cooperate = find("#game-cooperate");
+  const defect = find("#game-defect");
+  const next = find("#game-next");
+  const end = find("#game-end");
+  const back = find("#game-return");
+  const historyChoice = find("#game-history-round");
+  const progress = find("#game-progress");
+  const timer = find("#game-timer");
+  let match = null;
+  let room = null;
+  let playerId = null;
+  let recovering = false;
+  let pending = null;
+  let pendingRound = null;
+  let pendingPhase = null;
+  let feedback = "";
+  let selectedRound = null;
+  let timerInterval = null;
+
+  const terminal = () => match && ["finished", "aborted"].includes(match.phase);
+  const ownPlayer = () => match?.players.find((player) => player.playerId === playerId);
+  const isHost = () => room?.hostPlayerId === playerId;
+
+  const updateTimer = () => {
+    if (!match || panel.hidden) return;
+    if (match.phase === "paused") timer.textContent = "Turn timer paused during connection recovery.";
+    else if (match.phase === "choosing" && match.deadline !== null) {
+      const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));
+      timer.textContent = seconds > 0 ? `Time remaining approximately ${seconds} seconds.` : "Deadline reached. Waiting for the server…";
+    } else timer.textContent = match.phase === "choosing" ? "No turn timer." : "";
+  };
+
+  const renderHistory = () => {
+    renderRoundHistory(find("#game-history tbody"), find("#game-pairs"), match, selectedRound, playerId);
+  };
+
+  const render = () => {
+    if (!match || !room || room.state !== "in_match" || !ownPlayer()) {
+      panel.hidden = true;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      return;
+    }
+    const opening = panel.hidden;
+    panel.hidden = false;
+    if (opening) panel.focus();
+    const unavailable = !socket.connected || recovering || pending !== null;
+    const choosing = match.phase === "choosing" && !ownPlayer().submitted;
+    cooperate.disabled = unavailable || !choosing;
+    defect.disabled = unavailable || !choosing;
+    next.hidden = match.phase !== "reveal";
+    next.disabled = unavailable || ownPlayer().acknowledged;
+    next.textContent = ownPlayer().acknowledged ? "Waiting for all players" : "Next round";
+    end.hidden = !(isHost() && match.settings.rounds === null && match.phase === "reveal");
+    end.disabled = unavailable;
+    back.hidden = !terminal() || !isHost();
+    back.disabled = unavailable;
+    const total = match.settings.rounds;
+    const remaining = total === null ? "Unlimited rounds" : `${Math.max(0, total - match.history.length)} rounds remaining`;
+    find("#game-round").textContent = `Round ${match.round}${total === null ? "" : ` of ${total}`} · ${match.players.length} active players · ${remaining}`;
+    progress.hidden = total === null;
+    progress.max = total || 1;
+    progress.value = match.history.length;
+    if (!socket.connected || recovering) notice.textContent = "Connection interrupted. Restoring your match and locked choice…";
+    else if (feedback) notice.textContent = feedback;
+    else if (match.phase === "paused") notice.textContent = "Match paused. Waiting for all disconnected players to return within 30 seconds.";
+    else if (match.phase === "choosing") notice.textContent = ownPlayer().submitted
+      ? `You have locked your choice (${formatMove(match.ownChoice)}). Waiting for all players.`
+      : "Choose Cooperate or Defect. Your choice stays hidden until this round is resolved.";
+    else if (match.phase === "reveal") notice.textContent = "All choices revealed. Review the scores, then select Next round. Every player must continue.";
+    else if (match.phase === "finished") notice.textContent = "Match finished. Final results are shown below.";
+    else notice.textContent = `Match ended before completion. ${match.reason || "A player left or could not reconnect."}`;
+    renderStandings(find("#game-standings tbody"), match, playerId);
+    find("#game-summary").hidden = !terminal();
+    if (terminal()) {
+      renderSummary(find("#game-statistics"), match);
+      const leaders = match.players.filter((player) => player.rank === 1).map((player) => player.displayName);
+      find("#game-result").textContent = match.phase === "aborted"
+        ? "These are standings from completed rounds of an interrupted match. The host can return everyone to the waiting room."
+        : `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${isHost() ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
+    }
+    find("#game-history-section").hidden = match.history.length === 0;
+    const previousSelection = selectedRound;
+    historyChoice.replaceChildren();
+    for (const round of match.history) {
+      const option = document.createElement("option");
+      option.value = String(round.round);
+      option.textContent = `Round ${round.round}`;
+      historyChoice.append(option);
+    }
+    if (!match.history.some((entry) => entry.round === previousSelection)) selectedRound = match.history.at(-1)?.round ?? null;
+    historyChoice.value = String(selectedRound ?? "");
+    renderHistory();
+    updateTimer();
+    if (!timerInterval) timerInterval = setInterval(updateTimer, 500);
+  };
+
+  const request = (event, payload, message) => {
+    if (!match || !socket.connected || recovering || pending) return;
+    pending = event;
+    pendingRound = match.round;
+    pendingPhase = match.phase;
+    feedback = message;
+    render();
+    socket.emit(event, { matchId: match.matchId, ...payload });
+  };
+
+  cooperate.addEventListener("click", () => {
+    if (!cooperate.disabled) request("match:choose", { round: match.round, choice: "cooperate" }, "Locking your choice…");
+  });
+  defect.addEventListener("click", () => {
+    if (!defect.disabled) request("match:choose", { round: match.round, choice: "defect" }, "Locking your choice…");
+  });
+  next.addEventListener("click", () => {
+    if (!next.disabled) request("match:next", { round: match.round }, "Confirming that you are ready for the next round…");
+  });
+  end.addEventListener("click", () => {
+    if (!end.disabled && !end.hidden) request("match:end", {}, "Ending the match after this completed round…");
+  });
+  back.addEventListener("click", () => {
+    if (!back.disabled && !back.hidden) request("match:return", {}, "Returning everyone to the waiting room…");
+  });
+  historyChoice.addEventListener("change", () => {
+    selectedRound = Number(historyChoice.value);
+    if (match) renderHistory();
+  });
+
+  socket.on("match:state", ({ match: incoming }) => {
+    if (!room || room.state !== "in_match" || !incoming.players.some((player) => player.playerId === playerId)) return;
+    if (match?.matchId === incoming.matchId && incoming.revision < match.revision) return;
+    const previousHistory = match?.matchId === incoming.matchId ? match.history : [];
+    const historyOffset = incoming.historyOffset ?? 0;
+    if (historyOffset > previousHistory.length) {
+      // A missing history segment requires a fresh authoritative recovery snapshot.
+      recovering = true;
+      pending = null;
+      feedback = "Restoring the complete match history…";
+      render();
+      socket.disconnect();
+      socket.connect();
+      return;
+    }
+    const snapshot = {
+      ...incoming,
+      history: [...previousHistory.slice(0, historyOffset), ...incoming.history],
+    };
+    const roundChanged = match?.matchId !== snapshot.matchId || match?.history.length !== snapshot.history.length;
+    if (roundChanged) selectedRound = snapshot.history.at(-1)?.round ?? null;
+    const ownSnapshot = snapshot.players.find((player) => player.playerId === playerId);
+    const phaseChanged = snapshot.round !== pendingRound || snapshot.phase !== pendingPhase;
+    const acknowledged = (pending === "match:choose" && ownSnapshot.submitted) ||
+      (pending === "match:next" && ownSnapshot.acknowledged) ||
+      (pending === "match:end" && ["finished", "aborted"].includes(snapshot.phase));
+    if (!pending || phaseChanged || acknowledged) {
+      pending = null;
+      pendingRound = null;
+      pendingPhase = null;
+      feedback = "";
+    }
+    match = snapshot;
+    render();
+  });
+  socket.on("disconnect", () => {
+    pending = null;
+    feedback = "";
+    recovering = true;
+    render();
+  });
+  socket.on("app:error", ({ event, error }) => {
+    if (!pending || (event && event !== pending)) return;
+    pending = null;
+    feedback = error?.message || "The match action could not be completed. Please try again.";
+    render();
+  });
+  socket.on("server:restarting", () => {
+    recovering = true;
+    pending = null;
+    feedback = "The server is restarting. This match has ended. Reconnect to create or join a new room.";
+    render();
+    notice.textContent = feedback;
+  });
+
+  return ({ room: snapshot, playerId: identity, recovering: restoring = false }) => {
+    room = snapshot;
+    playerId = identity;
+    recovering = restoring;
+    if (!room || room.state !== "in_match") {
+      match = null;
+      pending = null;
+      feedback = "";
+      selectedRound = null;
+    }
+    render();
+  };
+}

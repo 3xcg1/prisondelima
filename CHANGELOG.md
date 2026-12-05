@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here.
 
+## M3 local multiplayer core and staging preparation — 2026-12-06
+
+- Added one shared fixed-roster Option C match with all-player hidden moves, all-pairs scoring, authoritative reveals/deadlines, round acknowledgement, history, standings, summary and play-again.
+- Added 30-second shared pause/recovery, locked-choice restoration, explicit abort on departure/expiry, and honest session-ended feedback after server replacement. Credential receipt confirmation handles lost recovery responses while retiring confirmed older credentials.
+- Added incremental history delivery with full history on recovery, plus gameplay controls in the existing lobby page, preserving the current socket/session lifecycle.
+- Prepared production HTTPS-origin enforcement for polling/WebSockets, payload/event limits, security headers, health endpoint, explicit binding, graceful shutdown, cold-start retry feedback and beginner-friendly Render instructions.
+- Verified 97 Node cases and 20 Chromium cases, retaining M1/M2 regression coverage. Fixed the exact legacy error envelope and validated incremental terminal-history semantics during the final review.
+- Render service creation, deployment and online multi-device acceptance remain pending separate approval. M3 final acceptance remains open. Local commits are coordinator-managed and all GitHub pushes are user-managed.
+
 ## Compatible dependency maintenance — 2026-12-05
 
 - Updated runtime transitive dependencies within existing package ranges, including body-parser, engine.io, proxy-addr, qs, socket.io-adapter and ws. Compatible development client updates were also applied. Direct dependency declarations remain intact.

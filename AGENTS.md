@@ -179,9 +179,14 @@ Milestone 1: Add Socket.IO validation
 Milestone 2: Implement lobby creation
 
 
+The user authorizes logical local commits for completed, verified work. Review intended changes before each commit and exclude unrelated user edits. Routine npm checks, updates and non-forced audit fixes within existing version ranges are authorized. Major upgrades, direct dependency additions/removals, forced fixes and potentially breaking changes require approval.
+
+M3 uses one shared repository, one coordinating Codex session and exclusive worker file ownership. Use controlled sequential work whenever coordination is uncertain. The user approved Option C with 3–20 active participants in one shared all-pairs match and early Render staging preparation. Service creation, deployment and spending require separate approval.
+
 Never:
 
-- Push automatically.
+- Run `git push` or publish commits to any remote. The user performs all pushes.
+- Reset, clean, stash, overwrite or discard user work.
 - Rewrite git history.
 - Delete branches.
 - Run destructive git commands.
@@ -355,6 +360,8 @@ Do not install packages automatically.
 ---
 
 # Environment
+
+Temporary `LD_LIBRARY_PATH` settings for development, Node.js, tests and browser automation are authorized. Permanent environment changes and installing/replacing system libraries require user approval.
 
 Never commit:
 

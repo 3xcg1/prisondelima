@@ -2,6 +2,10 @@
 
 This workflow applies to the current repository and supports the milestone approval gates in `PROJECT_SPEC.md` and `TODO.md`.
 
+## Current user-approved M3 workflow
+
+Work in the existing repository with one coordinator and exclusive worker file ownership. The coordinator owns integration, regression runs, documentation and Git operations. Use controlled sequential editing whenever shared-repository coordination is uncertain. Preserve unrelated user changes and keep commits scoped to reviewed, verified work. The user authorizes local commits throughout M3 and future milestones. Only the user performs GitHub pushes. Render creation, deployment and charges require separate approval. This explicit instruction supersedes the general branch preference below.
+
 ## Branch and checkpoint conventions
 
 - `main` is the stable integration branch. Do not work directly on it when a separate branch is practical.

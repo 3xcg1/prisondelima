@@ -257,6 +257,16 @@ export class RoomRegistry {
     return undefined;
   }
 
+  /** A lost rotation response may retry its preceding credential while disconnected. */
+  findPlayerByPendingReconnectTokenHash(reconnectTokenHash) {
+    for (const room of this.#rooms.values()) {
+      const player = room.players.find((member) => member.socketId === null &&
+        member.previousReconnectTokenHash === reconnectTokenHash);
+      if (player) return { room, player };
+    }
+    return undefined;
+  }
+
   expireDisconnectedPlayer(reconnectTokenHash) {
     for (const room of this.#rooms.values()) {
       const playerIndex = room.players.findIndex((member) => member.reconnectTokenHash === reconnectTokenHash);

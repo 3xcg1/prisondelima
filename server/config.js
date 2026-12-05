@@ -93,11 +93,16 @@ export function createConfig(environment = process.env) {
     );
   }
 
+  const clientOrigin = parseClientOrigin(environment.CLIENT_ORIGIN);
+  if (nodeEnv === "production" && (!clientOrigin || !clientOrigin.startsWith("https://"))) {
+    throw new ConfigurationError("CLIENT_ORIGIN must be an explicit HTTPS origin in production.");
+  }
+
   return Object.freeze({
     nodeEnv,
     port: parsePort(environment.PORT),
     maxRoomPlayers: parseMaxRoomPlayers(environment.MAX_ROOM_PLAYERS),
-    clientOrigin: parseClientOrigin(environment.CLIENT_ORIGIN),
+    clientOrigin,
     socket: Object.freeze({
       pingIntervalMs: parseSocketDuration(
         environment.SOCKET_PING_INTERVAL_MS,
