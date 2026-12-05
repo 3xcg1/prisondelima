@@ -1,0 +1,349 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  abortMatch, acknowledgeRound, createMatch, endMatch, expireTurn,
+  pauseMatch, resumeMatch, serializeMatch, submitChoice,
+} from "../server/gameEngine.js";
+
+function matchWith(count = 3, settings = {}) {
+  return createMatch({
+    matchId: "match-1",
+    players: Array.from({ length: count }, (_, index) => ({ playerId: `p${index}`, displayName: `Player ${index}` })),
+    settings: { rounds: 5, turnTimerSeconds: null, ...settings },
+    now: 1000,
+  });
+}
+
+function chooseAll(match, choices, now = 1001) {
+  for (const [index, choice] of choices.entries()) {
+    submitChoice(match, `p${index}`, { round: match.round, choice }, now);
+  }
+}
+
+function acknowledgeAll(match, now = 1002) {
+  const round = match.round;
+  for (const player of match.players) acknowledgeRound(match, player.playerId, { round }, now);
+}
+
+test("Option C all-pairs scoring agrees with independent count formulas for 3 through 20 players", () => {
+  for (let count = 3; count <= 20; count += 1) {
+    for (let cooperators = 0; cooperators <= count; cooperators += 1) {
+      const match = matchWith(count);
+      const choices = Array.from({ length: count }, (_, index) => index < cooperators ? "cooperate" : "defect");
+      chooseAll(match, choices);
+      const entry = match.history[0];
+      const defectors = count - cooperators;
+      for (let index = 0; index < count; index += 1) {
+        const expected = index < cooperators ? 3 * (cooperators - 1) : 5 * cooperators + defectors - 1;
+        assert.equal(entry.points[`p${index}`], expected, `n=${count}, cooperators=${cooperators}, player=${index}`);
+      }
+      const total = Object.values(entry.points).reduce((sum, value) => sum + value, 0);
+      const expectedTotal = 3 * cooperators * (cooperators - 1) + 5 * cooperators * defectors + defectors * (defectors - 1);
+      assert.equal(total, expectedTotal);
+    }
+  }
+});
+
+test("three mixed choices award 3,3,10 and twenty mixed choices award 54 to cooperators and 95 to defector", () => {
+  const three = matchWith();
+  chooseAll(three, ["cooperate", "cooperate", "defect"]);
+  assert.deepEqual(three.history[0].points, { p0: 3, p1: 3, p2: 10 });
+  const twenty = matchWith(20);
+  chooseAll(twenty, [...Array(19).fill("cooperate"), "defect"]);
+  assert.equal(twenty.history[0].points.p0, 54);
+  assert.equal(twenty.history[0].points.p19, 95);
+});
+
+test("configured 32-player capacity is supported without changing the room limit", () => {
+  const match = matchWith(32, { rounds: 1 });
+  chooseAll(match, Array(32).fill("cooperate"));
+  assert.equal(match.phase, "finished");
+  assert.equal(match.history[0].points.p31, 93);
+});
+
+test("nineteen submissions do not reveal and snapshots expose only the recipient's choice", () => {
+  const match = matchWith(20);
+  for (let index = 0; index < 19; index += 1) {
+    submitChoice(match, `p${index}`, { round: 1, choice: index % 2 ? "cooperate" : "defect" }, 1001);
+  }
+  const waiting = serializeMatch(match, "p19");
+  assert.equal(match.phase, "choosing");
+  assert.equal(waiting.history.length, 0);
+  assert.equal(waiting.ownChoice, null);
+  assert.equal(waiting.players.filter((player) => player.submitted).length, 19);
+  assert.equal(JSON.stringify(waiting).includes('"cooperate"'), false);
+  assert.equal(JSON.stringify(waiting).includes('"defect"'), false);
+  assert.equal(serializeMatch(match, "p0").ownChoice, "defect");
+  assert.throws(() => serializeMatch(match, "outsider"), { code: "NOT_IN_MATCH" });
+  submitChoice(match, "p19", { round: 1, choice: "cooperate" }, 1001);
+  assert.equal(match.phase, "reveal");
+  assert.equal(serializeMatch(match, "p19").history[0].choices.p0, "defect");
+});
+
+test("invalid, duplicate, forged, stale and wrong-phase choices leave accepted state intact", () => {
+  const match = matchWith();
+  submitChoice(match, "p0", { round: 1, choice: "cooperate" }, 1001);
+  const before = serializeMatch(match, "p0");
+  assert.throws(() => submitChoice(match, "p0", { round: 1, choice: "defect" }, 1001), { code: "CHOICE_LOCKED" });
+  assert.throws(() => submitChoice(match, "p1", { round: 1, choice: "bogus" }, 1001), { code: "INVALID_CHOICE" });
+  assert.throws(() => submitChoice(match, "p1", { round: 2, choice: "defect" }, 1001), { code: "STALE_ROUND" });
+  assert.throws(() => submitChoice(match, "outsider", { round: 1, choice: "defect" }, 1001), { code: "NOT_IN_MATCH" });
+  assert.deepEqual(serializeMatch(match, "p0"), before);
+  submitChoice(match, "p1", { round: 1, choice: "defect" }, 1001);
+  submitChoice(match, "p2", { round: 1, choice: "defect" }, 1001);
+  assert.throws(() => submitChoice(match, "p2", { round: 1, choice: "defect" }, 1001), { code: "INVALID_MATCH_PHASE" });
+  assert.equal(match.history.length, 1);
+});
+
+test("deadline defaults only missing moves, rejects boundary submissions and resolves once", () => {
+  for (const timer of [30, 60, 90]) {
+    const match = matchWith(3, { turnTimerSeconds: timer });
+    const deadline = 1000 + timer * 1000;
+    submitChoice(match, "p0", { round: 1, choice: "cooperate" }, deadline - 1);
+    expireTurn(match, deadline - 1);
+    assert.equal(match.phase, "choosing");
+    assert.throws(() => submitChoice(match, "p1", { round: 1, choice: "cooperate" }, deadline), { code: "TURN_EXPIRED" });
+    expireTurn(match, deadline);
+    const before = serializeMatch(match, "p0");
+    expireTurn(match, deadline + 1);
+    assert.deepEqual(serializeMatch(match, "p0"), before);
+    assert.deepEqual(match.history[0].timedOutPlayerIds, ["p1", "p2"]);
+    assert.deepEqual(match.history[0].points, { p0: 0, p1: 6, p2: 6 });
+  }
+});
+
+test("all submissions before deadline make an old timer callback harmless", () => {
+  const match = matchWith(3, { turnTimerSeconds: 30 });
+  chooseAll(match, ["cooperate", "cooperate", "cooperate"], 30_999);
+  expireTurn(match, 31_000);
+  assert.equal(match.history.length, 1);
+  assert.deepEqual(match.history[0].timedOutPlayerIds, []);
+});
+
+test("a deadline with no submissions completes one final round for all twenty participants", () => {
+  const match = matchWith(20, { rounds: 1, turnTimerSeconds: 30 });
+  expireTurn(match, 31_000);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.history.length, 1);
+  assert.equal(match.history[0].timedOutPlayerIds.length, 20);
+  assert.equal(match.history[0].points.p0, 19);
+  assert.equal(match.history[0].points.p19, 19);
+  assert.equal(serializeMatch(match, "p0").players.every((player) => player.rank === 1), true);
+  const revision = match.revision;
+  pauseMatch(match, 31_001);
+  resumeMatch(match, 31_002);
+  abortMatch(match, "Late cleanup");
+  expireTurn(match, 40_000);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.revision, revision);
+});
+
+test("no-timer mode waits for every required choice regardless of elapsed time", () => {
+  const match = matchWith();
+  submitChoice(match, "p0", { round: 1, choice: "cooperate" }, 1001);
+  expireTurn(match, 1_000_000_000);
+  assert.equal(match.phase, "choosing");
+  assert.equal(match.history.length, 0);
+});
+
+test("all players acknowledge once before one shared round opens and stale acknowledgments fail", () => {
+  const match = matchWith(3, { turnTimerSeconds: 30 });
+  chooseAll(match, ["cooperate", "cooperate", "defect"]);
+  acknowledgeRound(match, "p0", { round: 1 }, 2000);
+  assert.throws(() => acknowledgeRound(match, "p0", { round: 1 }, 2000), { code: "ROUND_ACKNOWLEDGED" });
+  acknowledgeRound(match, "p1", { round: 1 }, 2000);
+  assert.equal(match.round, 1);
+  acknowledgeRound(match, "p2", { round: 1 }, 2000);
+  assert.equal(match.round, 2);
+  assert.equal(match.phase, "choosing");
+  assert.equal(match.deadline, 32_000);
+  assert.equal(serializeMatch(match, "p0").ownChoice, null);
+  assert.equal(match.acknowledged.size, 0);
+  assert.throws(() => acknowledgeRound(match, "p0", { round: 1 }, 2001), { code: "STALE_ROUND" });
+});
+
+test("pause and recovery preserve locked choices and freeze remaining time", () => {
+  const match = matchWith(3, { turnTimerSeconds: 30 });
+  submitChoice(match, "p0", { round: 1, choice: "cooperate" }, 2000);
+  pauseMatch(match, 10_000);
+  const revision = match.revision;
+  pauseMatch(match, 11_000);
+  expireTurn(match, 100_000);
+  assert.equal(match.revision, revision);
+  assert.equal(match.phase, "paused");
+  assert.equal(match.deadline, null);
+  assert.equal(serializeMatch(match, "p0").ownChoice, "cooperate");
+  assert.equal(serializeMatch(match, "p1").history.length, 0);
+  assert.throws(() => submitChoice(match, "p1", { round: 1, choice: "cooperate" }, 11_000), { code: "INVALID_MATCH_PHASE" });
+  resumeMatch(match, 20_000);
+  assert.equal(match.deadline, 41_000);
+  assert.equal(match.phase, "choosing");
+  assert.throws(() => submitChoice(match, "p0", { round: 1, choice: "defect" }, 20_001), { code: "CHOICE_LOCKED" });
+});
+
+test("a disconnect at deadline resolves the expired turn before pausing reveal", () => {
+  const match = matchWith(3, { turnTimerSeconds: 30 });
+  pauseMatch(match, 31_000);
+  assert.equal(match.phase, "paused");
+  assert.equal(match.pausedPhase, "reveal");
+  assert.equal(match.history.length, 1);
+  resumeMatch(match, 32_000);
+  assert.equal(match.phase, "reveal");
+  assert.equal(match.deadline, null);
+});
+
+test("pause during reveal retains acknowledgments and all-player history", () => {
+  const match = matchWith();
+  chooseAll(match, ["cooperate", "cooperate", "defect"]);
+  acknowledgeRound(match, "p0", { round: 1 }, 1002);
+  pauseMatch(match, 1003);
+  assert.equal(serializeMatch(match, "p1").history[0].points.p2, 10);
+  resumeMatch(match, 2000);
+  assert.equal(serializeMatch(match, "p0").players[0].acknowledged, true);
+});
+
+test("final standings include all participants, equal ranks, rates and streaks", () => {
+  const match = matchWith(3, { rounds: 2 });
+  chooseAll(match, ["cooperate", "cooperate", "defect"]);
+  acknowledgeAll(match);
+  chooseAll(match, ["defect", "defect", "cooperate"]);
+  const snapshot = serializeMatch(match, "p0");
+  assert.equal(snapshot.phase, "finished");
+  assert.deepEqual(snapshot.players.map(({ score, rank }) => ({ score, rank })), [
+    { score: 9, rank: 2 }, { score: 9, rank: 2 }, { score: 10, rank: 1 },
+  ]);
+  assert.equal(snapshot.players[0].cooperationRate, 0.5);
+  assert.equal(snapshot.players[0].defectionRate, 0.5);
+  assert.equal(snapshot.players[0].averageScore, 4.5);
+  assert.equal(snapshot.players[0].roundsTied, 1);
+  assert.equal(snapshot.players[0].roundsLost, 1);
+  assert.equal(snapshot.players[2].roundsWon, 1);
+  assert.equal(snapshot.players[2].longestDefectionStreak, 1);
+  assert.throws(() => acknowledgeRound(match, "p0", { round: 2 }), { code: "INVALID_MATCH_PHASE" });
+});
+
+test("one-round and 1000-round matches finish at the exact configured boundary", () => {
+  for (const rounds of [1, 1000]) {
+    const match = matchWith(3, { rounds });
+    for (let round = 1; round <= rounds; round += 1) {
+      chooseAll(match, ["cooperate", "cooperate", "cooperate"]);
+      if (round < rounds) acknowledgeAll(match);
+    }
+    assert.equal(match.phase, "finished");
+    assert.equal(match.history.length, rounds);
+    assert.equal(match.players[0].score, rounds * 6);
+    assert.equal(match.players[0].longestCooperationStreak, rounds);
+  }
+});
+
+test("unlimited matches terminate only after a completed reveal", () => {
+  const match = matchWith(3, { rounds: null });
+  assert.throws(() => endMatch(match), { code: "INVALID_MATCH_PHASE" });
+  chooseAll(match, ["cooperate", "defect", "defect"]);
+  endMatch(match, 1002);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.history.length, 1);
+  const finite = matchWith();
+  chooseAll(finite, ["defect", "defect", "defect"]);
+  assert.throws(() => endMatch(finite), { code: "MATCH_NOT_UNLIMITED" });
+});
+
+test("abort retains completed history and is idempotent without revealing an incomplete round", () => {
+  const match = matchWith();
+  chooseAll(match, ["defect", "defect", "defect"]);
+  acknowledgeAll(match);
+  submitChoice(match, "p0", { round: 2, choice: "cooperate" }, 1003);
+  abortMatch(match, "A participant left.");
+  const snapshot = serializeMatch(match, "p1");
+  abortMatch(match, "Another reason.");
+  assert.equal(snapshot.phase, "aborted");
+  assert.equal(snapshot.reason, "A participant left.");
+  assert.equal(snapshot.history.length, 1);
+  assert.equal(snapshot.ownChoice, null);
+  assert.deepEqual(serializeMatch(match, "p1"), snapshot);
+  assert.equal(JSON.stringify(snapshot).includes('"cooperate"'), false);
+});
+
+test("snapshots and caller-owned input cannot mutate authoritative state", () => {
+  const players = [0, 1, 2].map((index) => ({ playerId: `p${index}`, displayName: `Name ${index}` }));
+  const settings = { rounds: 1, turnTimerSeconds: null };
+  const match = createMatch({ matchId: "match", players, settings, now: 1000 });
+  players[0].displayName = "Changed";
+  settings.rounds = 1000;
+  chooseAll(match, ["cooperate", "cooperate", "defect"]);
+  const snapshot = serializeMatch(match, "p0");
+  snapshot.history[0].choices.p1 = "defect";
+  snapshot.history[0].points.p2 = -1;
+  snapshot.history[0].totals.p2 = -1;
+  snapshot.history[0].timedOutPlayerIds.push("p0");
+  snapshot.players[0].score = -1;
+  snapshot.settings.rounds = 1000;
+  const fresh = serializeMatch(match, "p0");
+  assert.equal(fresh.players[0].displayName, "Name 0");
+  assert.equal(fresh.history[0].choices.p1, "cooperate");
+  assert.equal(fresh.history[0].points.p2, 10);
+  assert.equal(fresh.history[0].totals.p2, 10);
+  assert.deepEqual(fresh.history[0].timedOutPlayerIds, []);
+  assert.equal(fresh.settings.rounds, 1);
+});
+
+test("incremental history preserves complete totals, metrics and private current choice", () => {
+  const match = matchWith();
+  for (const choices of [
+    ["cooperate", "cooperate", "defect"],
+    ["defect", "defect", "cooperate"],
+    ["cooperate", "cooperate", "cooperate"],
+  ]) {
+    chooseAll(match, choices);
+    acknowledgeAll(match);
+  }
+  submitChoice(match, "p0", { round: 4, choice: "cooperate" }, 1003);
+  const full = serializeMatch(match, "p0");
+  const delta = serializeMatch(match, "p0", { historyOffset: 2 });
+  assert.equal(full.historyOffset, 0);
+  assert.equal(full.history.length, 3);
+  assert.equal(delta.historyOffset, 2);
+  assert.equal(delta.completedRounds, 3);
+  assert.deepEqual(delta.history, full.history.slice(2));
+  assert.deepEqual(delta.players, full.players);
+  assert.deepEqual(delta.players.map(({ score }) => score), [15, 15, 16]);
+  assert.equal(delta.players[0].cooperationRate, 2 / 3);
+  assert.equal(delta.players[0].averageScore, 5);
+  assert.equal(delta.ownChoice, "cooperate");
+  assert.equal(delta.round, 4);
+  assert.equal(delta.phase, "choosing");
+  const unchangedHistory = serializeMatch(match, "p0", { historyOffset: 3 });
+  assert.deepEqual(unchangedHistory.history, []);
+  assert.deepEqual(unchangedHistory.players, full.players);
+  delta.history[0].points.p0 = -1;
+  assert.equal(match.history[2].points.p0, 6);
+  assert.equal(serializeMatch(match, "p1", { historyOffset: 3 }).ownChoice, null);
+});
+
+test("history offsets reject invalid ranges and skip copying previously delivered rounds", () => {
+  const match = matchWith();
+  for (let round = 1; round <= 3; round += 1) {
+    chooseAll(match, ["cooperate", "defect", "defect"]);
+    acknowledgeAll(match);
+  }
+  for (const historyOffset of [-1, 0.5, 4, NaN, "2"]) {
+    assert.throws(() => serializeMatch(match, "p0", { historyOffset }), { code: "INVALID_HISTORY_OFFSET" });
+  }
+  Object.defineProperty(match.history, 0, {
+    get() { throw new Error("Previously delivered history must not be copied again."); },
+    configurable: true,
+  });
+  const delta = serializeMatch(match, "p0", { historyOffset: 2 });
+  assert.equal(delta.history.length, 1);
+  assert.equal(delta.history[0].round, 3);
+  assert.equal(delta.players[0].averageScore, 0);
+  assert.deepEqual(serializeMatch(match, "p0", { historyOffset: 3 }).history, []);
+});
+
+test("invalid roster, settings and server clock are rejected", () => {
+  assert.throws(() => matchWith(2), { code: "INVALID_MATCH" });
+  assert.throws(() => matchWith(33), { code: "INVALID_MATCH" });
+  assert.throws(() => matchWith(3, { rounds: 0 }), { code: "INVALID_MATCH_SETTING" });
+  assert.throws(() => matchWith(3, { turnTimerSeconds: 1 }), { code: "INVALID_MATCH_SETTING" });
+  assert.throws(() => pauseMatch(matchWith(), NaN), { code: "INVALID_MATCH_TIME" });
+});
