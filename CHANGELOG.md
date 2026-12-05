@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## M2 client-lifecycle corrections — 2026-11-08
+
+### Fixed
+
+- Re-enable room forms after leave/closure/failed recovery and lock them during restoration and active membership.
+- Pause room mutations offline, permit one pending mutation, and reconcile interrupted ready/settings/start actions from resumed snapshots without replay. An interrupted explicit leave clears local recovery eligibility.
+- Add host-configurable visibility and a synchronized preview. Validate combined visibility/rounds/timer updates atomically while retaining both earlier payload formats.
+- Preserve unsaved settings on unrelated snapshots, respect `hidden` in shared CSS, and preserve countdown-cancellation feedback across duplicate snapshots.
+- Load optional `.env` in start/dev, retain exported-variable precedence, and ignore local environment variants and test artifacts.
+
+### Verification and status
+
+- All 59 Node tests and 13 real Chromium acceptance tests pass with no skipped cases. Existing tests are retained. Browser tests include genuine automatic transport reconnect, lost request/lost response cases, refresh, leave/rejoin, visibility, dirty settings, four-player countdown/cancellation, and actual 30-second expiry.
+- Added development-only Playwright tooling and documented Linux browser prerequisites. Missing libraries initially blocked launch; local extraction under `/tmp` enabled verification without changing system packages.
+- Earlier unconditional M2 completion claims are superseded: M2 implementation and scoped acceptance are verified and ready for user sign-off. M3 remains unstarted.
+- Existing production dependency audit findings remain recorded technical debt: one moderate, two high, one critical. No broad dependency upgrade was applied.
+
 ## Corrective M2 — multiplayer room lifecycle — 2026-10-02
 
 ### Changed

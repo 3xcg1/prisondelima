@@ -28,7 +28,11 @@ prison_dilemma/
 ├── test/
 │   ├── application-integration.test.js
 │   ├── milestone2-room-model.test.js
+│   ├── milestone2-client-lifecycle.test.js
+│   ├── startup-environment.test.js
 │   └── milestone2-ui.test.js
+├── browser-tests/lobby.spec.js
+├── playwright.config.js
 ├── docs/
 │   ├── git-workflow.md
 │   ├── legacy-prototypes.md
@@ -56,7 +60,7 @@ The browser owns presentation and transport feedback only. It must not decide ga
 | `public/css/main.css` | Shared page, navigation, action-link, and status presentation. |
 | `public/js/main.js` | Binds Socket.IO lifecycle events and initializes room forms. |
 | `public/js/lobby.js` | Validates form input locally, emits the existing create/join events, and renders pending, success, and safe server-error feedback. It does not own room state. |
-| `public/js/waiting-room.js` | Renders server-provided room snapshots, roster status, host match settings, join/leave/host-change announcements, readiness controls, and lobby resume state. It stores only the private reconnect token in tab-scoped session storage. |
+| `public/js/waiting-room.js` | Renders server-provided room snapshots, roster status, host match settings, join/leave/host-change announcements, readiness controls, and lobby resume state. It stores only the private reconnect token in tab-scoped session storage. Its membership callback updates the form controller through `main.js`; transient requests and dirty settings stay client-local. |
 | `public/js/network.js` | Creates the Socket.IO client with the bounded reconnect policy. It supplies Socket.IO a mutable copy of immutable local defaults. |
 | `public/js/ui.js` | Renders connection and reconnect status when the current page provides a status element; otherwise it safely does nothing. |
 
@@ -109,7 +113,7 @@ The server owns configuration validation, HTTP and Socket.IO transport setup, cl
 | Server → client | `app:error` for `room:ready:update` | `INVALID_READY_STATE`, `NOT_IN_ROOM`, or `ROOM_NOT_WAITING` for malformed values, missing membership, or a non-waiting room. | `server/validation.js` + `server/room-service.js` |
 | Server → client | `room:closed` | `{ roomCode, reason: "empty" }` informs any room members when the last member leaves. | `server/socket.js` |
 | Server → client | `app:error` for `room:leave` | `NOT_IN_ROOM` when the connection has no registered room membership; malformed payloads use `INVALID_PAYLOAD`. | `server/validation.js` + `server/room-service.js` |
-| Client → server | `room:settings:update` | Exact `{ visibility }` (legacy visibility setting) or `{ rounds, turnTimerSeconds }`. Only the recorded host can update settings in a waiting room. Rounds are `null` for unlimited or an integer from 1–1000; timer is `null`, 30, 60, or 90 seconds. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
+| Client → server | `room:settings:update` | Exact `{ visibility }`, `{ rounds, turnTimerSeconds }`, or `{ rounds, turnTimerSeconds, visibility }`. The combined browser form update is validated completely before any settings are changed; earlier payloads remain supported. Only the recorded host can update settings in a waiting room. Rounds are `null` for unlimited or an integer from 1–1000; timer is `null`, 30, 60, or 90 seconds. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
 | Server → client | `room:updated` | `{ room }` authoritative public snapshot broadcast to every room member after a successful settings change. | `server/socket.js` + `server/room-model.js` |
 | Server → client | `room:settings:updated` | `{ room }` confirmation to the requesting host after a successful setting change. | `server/socket.js` + `server/room-model.js` |
 | Client → server | `room:start` | Empty object `{}`. Only the host may start, and only from waiting with at least three connected, ready players. The server enters countdown once and rejects duplicate starts. | `server/socket.js` + `server/validation.js` + `server/room-service.js` |
@@ -130,7 +134,9 @@ Socket.IO configuration applies the validated ping interval and ping timeout. A 
 
 ## Test structure (`test/`)
 
-`test/application-integration.test.js` uses the Node built-in test runner and installed `socket.io-client`. It starts the server on a temporary loopback port and covers M1 transport behavior plus M2 room protocol integration. `test/milestone2-room-model.test.js` covers internal room state, host promotion, and registry invariants; `test/milestone2-ui.test.js` covers the optional connection-status element.
+`test/application-integration.test.js` uses the Node built-in test runner and installed `socket.io-client`. It starts the server on a temporary loopback port and covers M1 transport behavior plus M2 room protocol integration. `test/milestone2-room-model.test.js` covers internal room state, host promotion, and registry invariants; `test/milestone2-ui.test.js` covers the optional connection-status element. `test/milestone2-client-lifecycle.test.js` exercises real controllers with a small DOM/socket harness; `test/startup-environment.test.js` verifies optional `.env` loading and exported-variable precedence. The complete Node suite has 59 tests.
+
+`browser-tests/lobby.spec.js` and `playwright.config.js` provide 13 Chromium acceptance cases via `npm run test:browser`. They operate the real served pages and production Socket.IO client; WebSocket fault routing drops requests or responses and closes the transport to trigger automatic recovery. One case observes actual 30-second expiry. Browser installation is required only for this separate suite.
 
 The integration suite covers:
 
@@ -171,10 +177,20 @@ Milestone 2 keeps room state in server memory. `RoomRegistry` owns a `Map` keyed
 
 Rooms can hold up to the configured capacity (20 by default), independently of the minimum start threshold. `RoomRegistry` caps active rooms at 1,000 per process to bound memory use. Empty rooms are deleted immediately. A process restart clears all rooms; persistence and cross-process room sharing are outside Milestone 2. The active socket index prevents a live socket from occupying multiple rooms. Transport socket IDs are never treated as durable player identity.
 
-`transitionRoomState` permits `waiting -> countdown`, `countdown -> waiting` when a start is cancelled, and `countdown -> in_match`; terminal `in_match` rooms do not transition further. Eligibility checks before a transition (for example, all players being ready) remain the owning service's responsibility. `serializePublicRoom` returns a fresh, JSON-serialisable projection containing the code, state, public settings, host player ID, and ordered player records (`playerId`, display name, host flag, ready flag, connected flag). It excludes raw socket IDs, reconnect credentials, and internal timestamps. Clients may display this projection but cannot submit it back as authoritative state. `assertRoomRecord` checks allowed states, membership/host consistency, settings shape, capacity, and timestamp before registration or projection.
+`transitionRoomState` permits `waiting -> countdown`, `countdown -> waiting` when a start is cancelled, and `countdown -> in_match`; terminal `in_match` rooms do not transition further. Eligibility checks before a transition (for example, at least three connected players being ready) remain the owning service's responsibility. `serializePublicRoom` returns a fresh, JSON-serialisable projection containing the code, state, public settings, host player ID, and ordered player records (`playerId`, display name, host flag, ready flag, connected flag). It excludes raw socket IDs, reconnect credentials, and internal timestamps. Clients may display this projection but cannot submit it back as authoritative state. `assertRoomRecord` checks allowed states, membership/host consistency, settings shape, capacity, and timestamp before registration or projection.
 
 Room mutation rules: a room starts in `waiting`; only the host may change settings or request a start; transition to `countdown` requires at least three connected, ready players. The server broadcasts countdown ticks 3, 2, and 1, then transitions the room to `in_match` and broadcasts `room:started`. An explicit Leave Room action immediately removes membership, invalidates that player's reconnect credential, updates the remaining roster, and returns the leaver to lobby UI. An explicit leave during countdown cancels the timer and returns remaining members to `waiting`. Unexpected lobby disconnect retains the player and readiness for 30 seconds and marks the player disconnected. A disconnected host is replaced by the earliest-joined connected player; host authority does not move back when the prior host resumes. The browser retains a private per-player rotating token in tab session storage and automatically emits `room:resume` after transport reconnect. Resume rebinds the same player ID without a new `room:join`, rotates the token, and broadcasts restored state. At grace expiry the disconnected member is removed and an empty room is deleted. Stale sockets/tokens cannot mutate or reclaim a room. In-match recovery and disconnect policy remain M3 work.
 
 The room model and lobby are covered through M2-15, including creation, joining, M2-04 host authorization, M2-05 explicit leave, M2-06 host migration, M2-09 roster synchronization, M2-10 readiness, M2-11 host match settings, M2-12 start gating/countdown, and M2-13 lobby recovery. Rebinding after transition to `in_match` remains gameplay recovery work.
 
 Creating placeholders for these modules now would be premature. They should be introduced with their milestone, test coverage, and documented event/state contracts.
+
+## M2 browser lifecycle correction — 2026-11-08
+
+`bindLobbyForms` returns a membership setter. `main.js` passes it to `bindWaitingRoom`; no extra socket events, global socket exposure, database, or gameplay services are introduced. Saved-token restoration and successful room identity events lock forms; leave, closure, or failed recovery release them.
+
+Room mutations pause while disconnected/recovering. Only one mutation is pending because protocol errors are shared `app:error` responses. Disconnect clears transient ready/settings/start state; the resumed snapshot determines confirmed results. Requests are never replayed automatically. Draft settings survive unrelated snapshots and recovery, but reset on room/host ownership changes or successful save; confirmed previews always come from server snapshots.
+
+Explicit leave removes the browser’s recovery credential when requested. If the connection drops before confirmation, local membership is cleared and will not auto-resume. If the server never received the leave, that disconnected member still follows the unchanged 30-second expiry policy. A received leave continues to remove membership immediately. No server recovery timing or credential rules were changed.
+
+Visibility is host-editable in a waiting room and displayed to all members. Both public/private rooms remain code-joined; optional public discovery is not implemented. Shared CSS enforces the `hidden` attribute so guest/phase-ineligible controls stay invisible. Duplicate snapshots retain cancellation feedback.

@@ -4,9 +4,9 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated project completion:** 33% (Milestones 1 and 2 are complete; Milestone 3 and later remain).
-- **Current blockers:** None for M2. Authoritative gameplay has not started.
-- **Recommended next task:** **M3-01: define authoritative game state and legal transitions (after approval).**
+- **Estimated implementation progress:** approximately 33% using equal milestone weights. M1 is complete; M2 implementation and scoped automated/browser acceptance are verified, with user sign-off pending. M3–M6 remain unstarted.
+- **Current M2 status:** Ready for user sign-off following the client-lifecycle corrections. No required automated acceptance case is unverified. Production security/dependency review remains separate technical debt.
+- **Recommended next task:** Review and sign off M2. Before approving M3-01, clarify how 3–20-player rooms map to the specification’s two-player gameplay. Do not implement M3 automatically.
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -31,7 +31,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] **M1-13: Document Git workflow and review quality gates.** Priority: Medium. Risk Level: Medium. Difficulty: Easy. Estimated Time: 1 hour. Dependencies: M1-11. Definition of Done: README or contributing guidance defines branch, commit, review, and required-test conventions; application files are tracked intentionally. Workflow: `docs/git-workflow.md`.
 - [x] **M1-14: Update README, CHANGELOG, and completion records.** Priority: High. Risk Level: Medium. Difficulty: Easy. Estimated Time: 2 hours. Dependencies: M1-09 through M1-13. Definition of Done: README covers setup/run/architecture/environment/verification; CHANGELOG records the release; TODO reflects actual status.
 
-## Milestone 2 — Lobby and match setup (100% complete, including corrective multiplayer revision)
+## Milestone 2 — Lobby and match setup (implementation and scoped acceptance verified; user sign-off pending)
 
 ### Rooms and permissions
 
@@ -54,8 +54,8 @@ This roadmap supersedes the former planning brief while preserving its requireme
 ### Quality and documentation
 
 - [x] **M2-13: Handle lobby reconnect, unexpected disconnect, and stale events.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M1-08, M2-01 through M2-12. Definition of Done: reconnect restores eligible lobby state; disconnect follows host-migration policy; stale events cannot mutate a departed room. A private, rotating reconnect token restores a waiting-room player for 30 seconds, preserving readiness and settings. Unexpected host disconnect migrates authority to the earliest-joined connected member; disconnect during countdown cancels countdown. After grace expiry, the disconnected member is removed and an empty room closes. In-match recovery remains M3-11.
-- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: integration checks cover 3–20 players, rejection of player 21, synchronized rosters/readiness, minimum-three start, leave vs unexpected disconnect, 3+ host migration, restoration identity/state/token rotation/expiry, stale credentials/sockets, countdown and in-match protections. Corrective verification passed with 45 automated tests and live 3-client and 21-client Socket.IO checks.
-- [x] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: host succession works with 3+ players; capacity is configurable (default 20); visible explicit leave and per-player reconnect are documented and verified; README, TODO, architecture, verification record, and CHANGELOG match revised M2; tests, syntax, and diff checks pass. Browser click/visual verification could not run because no browser binary is installed; protocol and static UI checks pass.
+- [x] **M2-14: Test room lifecycle, permission, and edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M2-01 through M2-13. Definition of Done: integration checks cover 3–20 players, rejection of player 21, synchronized rosters/readiness, minimum-three start, leave vs unexpected disconnect, 3+ host migration, restoration identity/state/token rotation/expiry, stale credentials/sockets, countdown and in-match protections. Original corrective verification passed with 45 tests; the current suite passes 59 Node tests and 13 Chromium acceptance tests. Original live 3-client and 21-client protocol evidence is retained in the verification record.
+- [x] **M2-15: Refactor, review lobby performance, logging, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M2-14. Definition of Done: host succession works with 3+ players; capacity is configurable (default 20); visible explicit leave and per-player reconnect are documented and verified; README, TODO, architecture, verification record, and CHANGELOG match revised M2; tests, syntax, and diff checks pass. The 2026-11-08 follow-up verifies real Chromium UI interactions, automatic reconnection, interrupted actions, visibility, draft preservation, and real 30-second expiry. Earlier browser-unavailable claims are historical.
 
 ### Corrective M2 — revised multiplayer acceptance (not M3)
 
@@ -64,7 +64,15 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] Add a visible Leave Room control; intentional departure removes membership immediately and does not enter the reconnect grace period.
 - [x] Automatically resume the same player with its rotating private reconnect token after transport reconnection; preserve player ID, room membership, and retained state without a new join.
 - [x] Verify 3-, 20-, and 21-client cases, synchronized roster/readiness, host migration, explicit leave vs disconnect, restore/expiry/replay rejection, and countdown lifecycle. Evidence is in `docs/milestone-2-room-model-verification.md`.
-- [x] Mark M2 100% complete after the revised acceptance criteria and regression tests passed. M3 remains unstarted.
+- [x] Implement revised multiplayer acceptance and retain the original protocol evidence. The subsequent client-lifecycle audit supersedes the earlier unconditional completion claim; current M2 is ready for user sign-off and M3 remains unstarted.
+
+### M2 client-lifecycle corrections — 2026-11-08
+
+- [x] **M2-16: Close the six final-audit blockers.** Create/join can repeat after leave; refresh/resume locks membership forms; interrupted ready/settings/start state is reconciled without replay; interrupted leave does not reclaim the departed identity; host visibility is configurable and previewed; dirty settings survive unrelated snapshots. Regression and browser tests verify these workflows.
+- [x] Preserve `hidden` semantics despite author CSS and retain countdown-cancellation notices across duplicate snapshots; both were reproduced by browser acceptance.
+- [x] Load optional `.env` during start/dev with exported-variable precedence, verified by startup tests; preserve the server’s unchanged 30-second recovery policy.
+- [x] Verify all 59 Node tests and 13 real Chromium acceptance tests without skipping cases or weakening existing assertions. See `docs/milestone-2-room-model-verification.md` for scope, commands, environment and results.
+- [ ] User review/sign-off of the M2 corrections. No M3 implementation is authorized by passing acceptance tests.
 
 ## Milestone 3 — Authoritative gameplay (0% complete)
 
@@ -162,6 +170,8 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Requirements traceability
 
-All original planning requirements are represented above: Milestone 1 includes Express, Socket.IO, configuration, environment variables, logging, error handling, validation, reconnect, heartbeat, static serving, structure, Git, documentation, and testing. Milestones 2–6 include every listed lobby, gameplay, profile/statistics, AI, responsive-design, accessibility, performance, security, testing, documentation, and deployment requirement. Every milestone ends with explicit testing, error-handling/logging review, refactoring/performance review, and documentation work.
+Milestone requirements are tracked above: Milestone 1 includes Express, Socket.IO, configuration, environment variables, logging, error handling, validation, reconnect, heartbeat, static serving, structure, Git, documentation, and testing. Milestones 2–6 include every listed lobby, gameplay, profile/statistics, AI, responsive-design, accessibility, performance, security, testing, documentation, and deployment requirement. Every milestone ends with explicit testing, error-handling/logging review, refactoring/performance review, and documentation work.
 
 **Approval gate:** Stop after each milestone. Obtain approval before implementing the next milestone or making architecture-breaking changes.
+
+Traceability follow-up before later milestones: leaderboard, random/behaviour matchmaking, research mode, and notifications still need explicit task allocation; do not implement them during M2.

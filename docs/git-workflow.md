@@ -53,10 +53,11 @@ Reviewers must confirm:
 For every application or test change:
 
 1. Run `npm test`; it must pass before merge.
-2. Run `npm start` and confirm the server starts with structured `server.listening` output.
-3. Run `npm run build` if a build script exists. The current project has no build script; record that fact rather than treating it as a passing check.
-4. Perform relevant manual checks for browser, HTTP, Socket.IO lifecycle, invalid input, disconnect/reconnect, or heartbeat changes. Record results in the appropriate verification documentation.
-5. Inspect `git diff` and `git status` to confirm only intended changes are included.
+2. For lobby/client/UI changes, run `npm run test:browser` after installing Chromium and its Linux prerequisites. Required acceptance cases must pass without skips; record browser/environment limitations honestly.
+3. Run `npm start` and confirm the server starts with structured `server.listening` output.
+4. Run `npm run build` if a build script exists. The current project has no build script; record that fact rather than treating it as a passing check.
+5. Perform relevant manual checks for browser, HTTP, Socket.IO lifecycle, invalid input, disconnect/reconnect, or heartbeat changes. Record results in the appropriate verification documentation.
+6. Inspect `git diff` and `git status` to confirm only intended changes are included.
 
 For documentation-only changes, review the documented paths, commands, and current project behavior for accuracy. `npm test` remains recommended when the documentation changes an implementation contract or completion record.
 

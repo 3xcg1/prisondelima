@@ -1067,3 +1067,26 @@ test("lobby form helpers normalize valid values and reject invalid names and roo
   assert.ok(normalizeRoomCode("ABC23").error);
   assert.ok(normalizeRoomCode("ABC23I").error);
 });
+
+test("combined visibility, rounds and timer updates are atomic, synchronized and host-only", async (t) => {
+  const { clients } = await createRoomWithClients(t, 3);
+  const [host, guest] = clients;
+  const settings = { rounds: 37, turnTimerSeconds: 60, visibility: "public" };
+  assert.deepEqual(validateRoomSettingsUpdate(settings), settings);
+  assert.throws(() => validateRoomSettingsUpdate({ ...settings, visibility: "secret" }), { code: "INVALID_ROOM_SETTING" });
+  assert.throws(() => validateRoomSettingsUpdate({ ...settings, rounds: 0 }), { code: "INVALID_ROOM_SETTING" });
+  const updates = clients.map(({ socket }) => waitForEvent(socket, "room:updated"));
+  const confirmation = waitForEvent(host.socket, "room:settings:updated");
+  host.socket.emit("room:settings:update", settings);
+  for (const [{ room }] of await Promise.all(updates)) assert.deepEqual(room.settings, settings);
+  assert.deepEqual((await confirmation)[0].room.settings, settings);
+  const forbidden = waitForEvent(guest.socket, "app:error");
+  guest.socket.emit("room:settings:update", { rounds: 10, turnTimerSeconds: null, visibility: "private" });
+  assert.equal((await forbidden)[0].error.code, "FORBIDDEN");
+  const invalid = waitForEvent(host.socket, "app:error");
+  host.socket.emit("room:settings:update", { ...settings, rounds: 0 });
+  assert.equal((await invalid)[0].error.code, "INVALID_ROOM_SETTING");
+  const unchanged = waitForEvent(host.socket, "room:settings:updated");
+  host.socket.emit("room:settings:update", { visibility: "public" });
+  assert.deepEqual((await unchanged)[0].room.settings, settings);
+});

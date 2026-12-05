@@ -112,3 +112,6 @@ a:focus-visible {
 .status--connected { color: #047857; }
 .status--error { color: #b91c1c; }
 .status--reconnecting { color: #92400e; }
+
+/* Author display rules must not expose hidden host controls or inactive panels. */
+[hidden] { display: none !important; }

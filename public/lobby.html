@@ -21,7 +21,7 @@
           <nav class="action-grid" aria-label="Room options">
             <a class="action-card" href="#create-room">
               <span class="action-card__title">Create a room</span>
-              <span>Start a private room and invite another player.</span>
+              <span>Start a private room and invite other players.</span>
             </a>
             <a class="action-card" href="#join-room">
               <span class="action-card__title">Join a room</span>
@@ -43,8 +43,13 @@
           <section class="match-settings" aria-labelledby="match-settings-title">
             <h3 id="match-settings-title">Match settings</h3>
             <p>Rounds: <strong id="room-rounds">5</strong></p>
+            <p>Visibility: <strong id="room-visibility">Private</strong></p>
             <p>Turn timer: <strong id="room-turn-timer">No timer</strong></p>
             <form id="match-settings-form" hidden>
+              <label for="visibility-choice">Visibility</label>
+              <select id="visibility-choice" name="visibility">
+                <option value="private">Private</option><option value="public">Public</option>
+              </select>
               <label for="rounds-choice">Rounds</label>
               <select id="rounds-choice" name="roundsChoice">
                 <option value="5">5</option><option value="10">10</option>

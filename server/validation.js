@@ -112,7 +112,13 @@ export function validateRoomSettingsUpdate(payload) {
     }
     return { visibility: payload.visibility };
   }
-  requireExactKeys(payload, ["rounds", "turnTimerSeconds"]);
+  const includesVisibility = Object.hasOwn(payload, "visibility");
+  requireExactKeys(payload, includesVisibility
+    ? ["rounds", "turnTimerSeconds", "visibility"]
+    : ["rounds", "turnTimerSeconds"]);
+  if (includesVisibility && !["public", "private"].includes(payload.visibility)) {
+    throw new ValidationError("visibility must be public or private.", "INVALID_ROOM_SETTING");
+  }
   if (!(payload.rounds === null || (Number.isInteger(payload.rounds) &&
       payload.rounds >= MATCH_SETTING_LIMITS.MIN_CUSTOM_ROUNDS &&
       payload.rounds <= MATCH_SETTING_LIMITS.MAX_CUSTOM_ROUNDS))) {
@@ -121,7 +127,8 @@ export function validateRoomSettingsUpdate(payload) {
   if (!(payload.turnTimerSeconds === null || MATCH_SETTING_LIMITS.TURN_TIMER_SECONDS.includes(payload.turnTimerSeconds))) {
     throw new ValidationError("turnTimerSeconds must be 30, 60, 90, or null for no timer.", "INVALID_ROOM_SETTING");
   }
-  return { rounds: payload.rounds, turnTimerSeconds: payload.turnTimerSeconds };
+  return { rounds: payload.rounds, turnTimerSeconds: payload.turnTimerSeconds,
+    ...(includesVisibility ? { visibility: payload.visibility } : {}) };
 }
 
 export function validateRoomStartRequest(payload) {

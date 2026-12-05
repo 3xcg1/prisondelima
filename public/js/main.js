@@ -4,8 +4,8 @@ import { bindWaitingRoom } from "./waiting-room.js";
 import { showConnectionStatus, showReconnectingStatus } from "./ui.js";
 
 const socket = connectToGameServer();
-bindLobbyForms(socket);
-bindWaitingRoom(socket);
+const setRoomActive = bindLobbyForms(socket);
+bindWaitingRoom(socket, { onMembershipChange: setRoomActive });
 
 socket.on("connection:ready", ({ socketId }) => {
   showConnectionStatus(`Connected to the game server (client ${socketId}).`, "connected");

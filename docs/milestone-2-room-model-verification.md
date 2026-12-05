@@ -1,6 +1,8 @@
 # Milestone 2 Verification and Final Review
 
-Verified on 2026-10-01.
+Latest verification: 2026-11-08. M2 implementation and scoped acceptance are ready for user sign-off; M3 remains unstarted.
+
+The earlier records and completion claims below are historical. The final client-lifecycle acceptance record supersedes their test counts, browser limitations, and unconditional completion conclusions.
 
 > The dated M2-01 through M2-15 records below describe the original two-player revision. The corrective M2 acceptance record at the end supersedes its room-capacity and start-threshold claims. M2 is not complete until that revised checklist passes.
 
@@ -105,3 +107,66 @@ These live checks used independent Socket.IO clients rather than browser tabs. N
 ### Remaining scope and technical debt
 
 No M2 functional blocker remains after the automated and live protocol checks. The browser-level visual check is an environment limitation. Existing technical debt remains: process-local room state is lost on server restart, there is no lint/CI command, and production origin enforcement/security review remains future work. M3 gameplay and in-match recovery were not started.
+
+## Final M2 client-lifecycle acceptance — 2026-11-08
+
+### Corrections and evidence
+
+- Create/join → leave → create/join works in the same page. Membership callbacks also lock both forms after refresh/resume and release them after failed recovery.
+- Interrupted readiness, settings, and start actions are reconciled from resumed snapshots without replay; room controls pause while offline/recovering. Only one mutation is pending at a time. Interrupted leave discards local recovery eligibility; a lost acknowledgement cannot reclaim the departed player. If the request never reached the server, ordinary disconnect expiry applies.
+- Host visibility controls and public/private preview are implemented. A combined settings payload validates visibility/rounds/timer before mutation and broadcasts one confirmed settings snapshot; old settings formats remain compatible. Integration tests verify authorization, validation, synchronization, and unchanged state after rejection.
+- Dirty rounds/custom rounds/timer/visibility inputs survive unrelated roster/readiness snapshots. Previews remain authoritative. Successful save updates the draft baseline; room or host ownership changes reset it.
+- Browser acceptance reproduced two additional defects and verified their fixes: author CSS overriding `hidden`, and duplicate roster snapshots erasing countdown-cancellation feedback.
+- Start/dev now load optional `.env`; dedicated startup checks verify capacity configuration and exported-variable precedence. Room recovery expiry remains exactly the existing 30-second policy.
+
+### Final automated results
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 59 passed, 0 failed, 0 skipped; approximately 3.9 seconds |
+| Chromium acceptance (`npm run test:browser`) | 13 passed, 0 failed/skipped; approximately 52.2 seconds |
+| `npm start` | Structured listening log; default capacity 20 and default heartbeat values |
+| `npm run build` | Attempted; no build script exists (not a passing build) |
+| JavaScript syntax and `git diff --check` | Passed |
+
+All original 45 Node tests remain. Fourteen additional Node cases cover controller lifecycle/dirty drafts/pending-action errors, cancellation feedback, combined settings validation/permissions, and `.env` startup. No production test-only socket access or synthetic `room:resume` is used by the browser acceptance suite.
+
+### Browser acceptance matrix
+
+All cases passed in real headless Chromium 158.0.8127.18 using Playwright 1.65.0:
+
+1. Create/leave/create and join/leave/join without reloading.
+2. Host/guest visibility and settings synchronization, dirty draft preservation, and guest controls actually hidden by CSS.
+3–10. Automatic reconnect for ready/settings/start/leave, once with the outgoing request dropped and once with the server applying it but the response lost. Real Engine.IO WebSocket traffic is routed to the actual server, then interrupted. The production client retries and restores its own token; tests never emit resume on its behalf.
+11. Refresh restores identity/readiness and disables create/join during membership.
+12. A browser leaves the origin; the real server timer removes the disconnected player after 30 seconds. Returning with the stale credential shows failed recovery, releases the forms, and permits joining again.
+13. Four browser clients verify the minimum-three-ready gate, countdown cancellation when the fourth leaves, rejoining, and the eventual shared `in_match` boundary.
+
+The suite starts an isolated server on port 3107, capacity 20, with 1-second heartbeat interval/timeout for deterministic transport failure detection. It does not shorten the recovery grace period. Node integration coverage separately retains 20-player capacity and player-21 rejection, credential replay/stale socket rejection, and host succession/state preservation.
+
+Host and guest full-page screenshots were captured by the settings acceptance test and visually inspected: synchronized previews are readable, host controls are present only for the host, and membership forms are disabled. Screenshots are generated under ignored `test-results/`; they are not committed or required as source files. There were no browser page errors in the final run. Cross-browser/mobile/screen-reader certification remains M6 work; no human user sign-off is claimed.
+
+### Reproducing browser verification
+
+Normal setup on a machine with browser prerequisites:
+
+```bash
+npm install
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+This environment originally lacked browser executables and Linux libraries. Chromium was downloaded with `PLAYWRIGHT_BROWSERS_PATH=/tmp/prison-dilemma-browsers`. The standard Linux dependency installer could not use sudo. Required Ubuntu 22.04 libraries were instead downloaded/extracted into `/tmp/prison-browser-deps/extracted` without changing system packages. The verified session command was:
+
+```bash
+LD_LIBRARY_PATH=/tmp/prison-browser-deps/extracted/usr/lib/x86_64-linux-gnu \
+PLAYWRIGHT_BROWSERS_PATH=/tmp/prison-dilemma-browsers npm run test:browser
+```
+
+Both `/tmp` locations are ephemeral, external to repository source. Missing-library launch failures and intermediate acceptance failures were resolved before the final passing run; they were not skipped or reclassified as passes. Traces are retained on browser-test failure.
+
+### Status and remaining work
+
+All six final-audit blockers are addressed and scoped required acceptance cases are verified. M2 is ready for user sign-off; the earlier unconditional milestone closure is replaced by this evidence-based status. M3 is not started or automatically approved.
+
+Production/security debt remains: process-local room state, origin enforcement, lint/CI and deployment work. `npm audit --json` reports four findings in existing production dependencies: body-parser (high), engine.io (high), proxy-addr (critical), and qs (moderate). This change adds development-only Playwright and does not upgrade those packages; review their reachable impact and remediate separately. In-match recovery/cleanup is outside M2. Before M3-01, clarify how 3–20-player rooms produce the specification’s two-player gameplay.

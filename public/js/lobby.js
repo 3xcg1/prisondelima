@@ -28,7 +28,7 @@ export function normalizeRoomCode(value) {
 /** Bind the existing room create/join protocol to the lobby's accessible forms. */
 export function bindLobbyForms(socket) {
   const forms = [...document.querySelectorAll("[data-room-form]")];
-  if (forms.length === 0) return;
+  if (forms.length === 0) return () => {};
 
   let pendingForm = null;
   let completed = false;
@@ -124,7 +124,15 @@ export function bindLobbyForms(socket) {
     failPendingRequest(error?.message || "The request could not be completed. Please try again.");
   });
 
+  // The waiting-room controller owns membership, including resume and failed recovery.
+  const setRoomActive = (active) => {
+    completed = active;
+    pendingForm = null;
+    setBusy(false);
+  };
+
   socket.on("disconnect", () => {
     failPendingRequest("Connection lost before the request completed. Reconnect and try again.");
   });
+  return setRoomActive;
 }

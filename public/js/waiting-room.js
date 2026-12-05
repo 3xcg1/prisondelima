@@ -1,5 +1,5 @@
 /** Render server-owned room snapshots in the lobby without mutating room state. */
-export function bindWaitingRoom(socket) {
+export function bindWaitingRoom(socket, { onMembershipChange = () => {} } = {}) {
   const waitingRoom = document.querySelector("#waiting-room");
   if (!waitingRoom) return;
 
@@ -18,6 +18,12 @@ export function bindWaitingRoom(socket) {
   const customRounds = waitingRoom.querySelector("#custom-rounds");
   const timerChoice = waitingRoom.querySelector("#turn-timer-choice");
   const settingsButton = waitingRoom.querySelector("#save-match-settings");
+  const visibilitySummary = waitingRoom.querySelector("#room-visibility");
+  const visibilityChoice = waitingRoom.querySelector("#visibility-choice");
+  let settingsDirty = false;
+  let recovering = false;
+  let resumeRetryTimer = null;
+  let leaveReconnectToken = null;
   let currentRoom = null;
   let currentPlayerId = null;
   let pendingReady = null;
@@ -45,8 +51,12 @@ export function bindWaitingRoom(socket) {
     }
   };
 
+  recovering = Boolean(reconnectToken);
+  if (recovering) onMembershipChange(true);
+
   const requestRoomResume = () => {
     if (!reconnectToken || !socket.connected || !socket.id || resumeRequestedSocketId === socket.id) return;
+    recovering = true;
     resumeRequestedSocketId = socket.id;
     socket.emit("room:resume", { reconnectToken });
   };
@@ -60,6 +70,7 @@ export function bindWaitingRoom(socket) {
   };
 
   const syncSettingsControls = (settings) => {
+    visibilityChoice.value = settings.visibility;
     const rounds = settings.rounds;
     roundsChoice.value = rounds === null ? "unlimited" : [5, 10, 20, 50].includes(rounds) ? String(rounds) : "custom";
     customRounds.value = rounds !== null && ![5, 10, 20, 50].includes(rounds) ? String(rounds) : "10";
@@ -69,9 +80,12 @@ export function bindWaitingRoom(socket) {
     timerChoice.value = settings.turnTimerSeconds === null ? "" : String(settings.turnTimerSeconds);
   };
 
+  // Current protocol uses shared app:error responses, so allow one mutation at a time.
+  const hasPendingAction = () => pendingReady !== null || pendingSettings || pendingStart || pendingLeave;
+
   const updateReadyButton = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
-    readyButton.disabled = !ownPlayer || currentRoom.state !== "waiting" || pendingReady !== null;
+    readyButton.disabled = !socket.connected || recovering || !ownPlayer || currentRoom.state !== "waiting" || hasPendingAction();
     readyButton.setAttribute("aria-pressed", String(Boolean(ownPlayer?.ready)));
     readyButton.textContent = pendingReady !== null
       ? "Updating readiness…"
@@ -82,7 +96,7 @@ export function bindWaitingRoom(socket) {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
     const canStart = currentRoom?.state === "waiting" && currentRoom.players.filter((player) => player.connected && player.ready).length >= 3;
     startButton.hidden = !ownPlayer?.isHost;
-    startButton.disabled = !canStart || pendingStart;
+    startButton.disabled = !socket.connected || recovering || !canStart || hasPendingAction();
     startButton.textContent = pendingStart ? "Starting…" : "Start match";
   };
 
@@ -96,6 +110,9 @@ export function bindWaitingRoom(socket) {
 
   const renderRoom = (room, notice) => {
     const shouldFocus = waitingRoom.hidden;
+    const resetDraft = !currentRoom || currentRoom.code !== room.code ||
+      currentRoom.hostPlayerId !== room.hostPlayerId;
+    if (resetDraft) settingsDirty = false;
     currentRoom = room;
     codeElement.textContent = room.code;
     noticeElement.textContent = notice;
@@ -108,8 +125,13 @@ export function bindWaitingRoom(socket) {
     roundsSummary.textContent = room.settings.rounds === null ? "Unlimited" : String(room.settings.rounds);
     timerSummary.textContent = room.settings.turnTimerSeconds === null ? "No timer" : `${room.settings.turnTimerSeconds} seconds`;
     updateSettingsControlVisibility();
-    syncSettingsControls(room.settings);
-    settingsButton.disabled = pendingSettings || room.state !== "waiting";
+    visibilitySummary.textContent = room.settings.visibility === "public" ? "Public" : "Private";
+    if (!settingsDirty) syncSettingsControls(room.settings);
+    const settingsDisabled = !socket.connected || recovering || room.state !== "waiting" || hasPendingAction();
+    for (const control of [roundsChoice, customRounds, timerChoice, visibilityChoice, settingsButton]) {
+      control.disabled = settingsDisabled;
+    }
+    leaveButton.disabled = !socket.connected || recovering || hasPendingAction();
     settingsButton.textContent = pendingSettings ? "Saving settings…" : "Save settings";
 
     for (const player of room.players) {
@@ -137,29 +159,33 @@ export function bindWaitingRoom(socket) {
 
   readyButton.addEventListener("click", () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
-    if (!ownPlayer || readyButton.disabled) return;
+    if (!socket.connected || recovering || !ownPlayer || readyButton.disabled) return;
 
     pendingReady = !ownPlayer.ready;
-    updateReadyButton();
-    noticeElement.textContent = "Updating readiness…";
+    renderRoom(currentRoom, "Updating readiness…");
     socket.emit("room:ready:update", { ready: pendingReady });
   });
 
   startButton.addEventListener("click", () => {
-    if (startButton.disabled || startButton.hidden) return;
+    if (!socket.connected || recovering || startButton.disabled || startButton.hidden) return;
     pendingStart = true;
-    updateStartButton();
-    noticeElement.textContent = "Starting the match countdown…";
+    renderRoom(currentRoom, "Starting the match countdown…");
     socket.emit("room:start", {});
   });
 
   leaveButton.addEventListener("click", () => {
-    if (pendingLeave || !currentRoom || !socket.connected) return;
+    if (hasPendingAction() || recovering || !currentRoom || !socket.connected) return;
     pendingLeave = true;
-    leaveButton.disabled = true;
-    noticeElement.textContent = "Leaving room…";
+    leaveReconnectToken = reconnectToken;
+    saveReconnectToken(null);
+    renderRoom(currentRoom, "Leaving room…");
     socket.emit("room:leave", {});
   });
+
+  for (const control of [roundsChoice, customRounds, timerChoice, visibilityChoice]) {
+    control.addEventListener("input", () => { settingsDirty = true; });
+    control.addEventListener("change", () => { settingsDirty = true; });
+  }
 
   roundsChoice.addEventListener("change", () => {
     const showCustom = roundsChoice.value === "custom";
@@ -169,7 +195,7 @@ export function bindWaitingRoom(socket) {
 
   settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (settingsForm.hidden || pendingSettings || !currentRoom) return;
+    if (!socket.connected || recovering || settingsForm.hidden || settingsButton.disabled || pendingSettings || !currentRoom) return;
     let rounds = roundsChoice.value === "unlimited" ? null :
       roundsChoice.value === "custom" ? Number(customRounds.value) : Number(roundsChoice.value);
     if (!(rounds === null || (Number.isInteger(rounds) && rounds >= 1 && rounds <= 1000))) {
@@ -178,27 +204,36 @@ export function bindWaitingRoom(socket) {
     }
     const turnTimerSeconds = timerChoice.value === "" ? null : Number(timerChoice.value);
     pendingSettings = true;
-    settingsButton.disabled = true;
-    settingsButton.textContent = "Saving settings…";
-    noticeElement.textContent = "Saving match settings…";
-    socket.emit("room:settings:update", { rounds, turnTimerSeconds });
+    renderRoom(currentRoom, "Saving match settings…");
+    socket.emit("room:settings:update", { rounds, turnTimerSeconds, visibility: visibilityChoice.value });
   });
 
   socket.on("room:created", ({ room, playerId, reconnectToken: token }) => {
+    recovering = false;
+    onMembershipChange(true);
     saveReconnectToken(token);
     currentPlayerId = playerId;
     renderRoom(room, `Room ${room.code} created. Share the code to invite another player.`);
   });
 
   socket.on("room:joined", ({ room, playerId, reconnectToken: token }) => {
+    recovering = false;
+    onMembershipChange(true);
     saveReconnectToken(token);
     currentPlayerId = playerId;
     renderRoom(room, `You joined room ${room.code}.`);
   });
 
   socket.on("room:resumed", ({ room, playerId, reconnectToken: token }) => {
+    recovering = false;
+    onMembershipChange(true);
     saveReconnectToken(token);
     resumeRetryCount = 0;
+    clearTimeout(resumeRetryTimer);
+    pendingReady = null;
+    pendingSettings = false;
+    pendingStart = false;
+    pendingLeave = false;
     currentPlayerId = playerId;
     renderRoom(room, `Connection restored to room ${room.code}.`);
   });
@@ -217,15 +252,17 @@ export function bindWaitingRoom(socket) {
     const changedReadyPlayer = room.players.find((player) =>
       currentRoom.players.some((previous) => previous.playerId === player.playerId && previous.ready !== player.ready));
     const settingsChanged = currentRoom.settings.rounds !== room.settings.rounds ||
-      currentRoom.settings.turnTimerSeconds !== room.settings.turnTimerSeconds;
+      currentRoom.settings.turnTimerSeconds !== room.settings.turnTimerSeconds ||
+      currentRoom.settings.visibility !== room.settings.visibility;
     if (pendingReady !== null) {
       const ownPlayer = room.players.find((player) => player.playerId === currentPlayerId);
       if (ownPlayer?.ready === pendingReady) pendingReady = null;
     }
-    if (pendingSettings && settingsChanged) pendingSettings = false;
+
     if (pendingStart && room.state !== "waiting") pendingStart = false;
 
-    let notice = "Room roster updated.";
+    // A follow-up identical snapshot must not erase a cancellation/recovery notice.
+    let notice = noticeElement.textContent || "Room roster updated.";
     if (addedPlayer) notice = `${addedPlayer.displayName} joined the room.`;
     else if (removedPlayer) notice = `${removedPlayer.displayName} left the room.`;
     else if (changedReadyPlayer) {
@@ -236,12 +273,18 @@ export function bindWaitingRoom(socket) {
       notice = `${host?.displayName || "A player"} is now the host.`;
     }
     else if (settingsChanged) notice = "The host updated match settings.";
+    else {
+      const connectionChanged = room.players.find((player) => currentRoom.players.some((previous) =>
+        previous.playerId === player.playerId && previous.connected !== player.connected));
+      if (connectionChanged) notice = `${connectionChanged.displayName} ${connectionChanged.connected ? "reconnected" : "disconnected"}.`;
+    }
     renderRoom(room, notice);
   });
 
   socket.on("room:settings:updated", ({ room }) => {
     if (!pendingSettings || !currentRoom || currentRoom.code !== room.code) return;
     pendingSettings = false;
+    settingsDirty = false;
     renderRoom(room, "Match settings updated.");
   });
 
@@ -252,7 +295,7 @@ export function bindWaitingRoom(socket) {
   socket.on("room:countdown:cancelled", ({ room }) => {
     if (currentRoom?.code !== room.code) return;
     pendingStart = false;
-    renderRoom(room, "The countdown was cancelled because a player left.");
+    renderRoom(room, "The countdown was cancelled because a player left or disconnected.");
   });
 
   socket.on("room:started", ({ room }) => {
@@ -261,42 +304,73 @@ export function bindWaitingRoom(socket) {
     renderRoom(room, "The match has started.");
   });
 
-  socket.on("room:left", () => {
+  const clearMembership = () => {
+    clearTimeout(resumeRetryTimer);
+    resumeRequestedSocketId = null;
+    resumeRetryCount = 0;
+    recovering = false;
+    pendingReady = null;
+    pendingSettings = false;
+    pendingStart = false;
     pendingLeave = false;
+    leaveReconnectToken = null;
+    settingsDirty = false;
     saveReconnectToken(null);
     currentPlayerId = null;
     currentRoom = null;
     waitingRoom.hidden = true;
+    codeElement.textContent = "";
+    rosterElement.replaceChildren();
+    readyButton.disabled = true;
+    startButton.hidden = true;
+    settingsForm.hidden = true;
+    matchStatus.textContent = "";
     leaveButton.disabled = false;
+    onMembershipChange(false);
+  };
+
+  socket.on("room:left", clearMembership);
+  socket.on("room:closed", ({ roomCode }) => {
+    if (currentRoom?.code === roomCode) clearMembership();
   });
 
-  socket.on("room:closed", ({ roomCode }) => {
-    if (currentRoom?.code !== roomCode) return;
-    saveReconnectToken(null);
-    currentPlayerId = null;
-    currentRoom = null;
-    waitingRoom.hidden = true;
+  socket.on("disconnect", () => {
+    clearTimeout(resumeRetryTimer);
+    resumeRequestedSocketId = null;
+    resumeRetryCount = 0;
+    if (pendingLeave) {
+      clearMembership();
+      return;
+    }
+    pendingReady = null;
+    pendingSettings = false;
+    pendingStart = false;
+    recovering = Boolean(reconnectToken);
+    if (currentRoom) renderRoom(currentRoom, "Connection lost. Room actions are paused until recovery.");
   });
 
   socket.on("app:error", ({ error }) => {
     if (pendingLeave) {
       pendingLeave = false;
-      leaveButton.disabled = false;
-      noticeElement.textContent = error?.message || "The room could not be left. Please try again.";
+      saveReconnectToken(leaveReconnectToken);
+      leaveReconnectToken = null;
+      if (currentRoom) renderRoom(currentRoom, error?.message || "The room could not be left. Please try again.");
       return;
     }
     if (error?.code === "PLAYER_STILL_CONNECTED") {
       if (resumeRetryCount < 12 && reconnectToken) {
         resumeRetryCount += 1;
         resumeRequestedSocketId = null;
-        setTimeout(requestRoomResume, 250);
+        resumeRetryTimer = setTimeout(requestRoomResume, 250);
+      } else {
+        clearMembership();
+        waitingRoom.hidden = false;
+        noticeElement.textContent = "Room recovery could not finish. You can create or join a room again.";
       }
       return;
     }
     if (["INVALID_RECONNECT_TOKEN", "ROOM_NOT_RESUMABLE", "RECONNECT_WINDOW_EXPIRED"].includes(error?.code)) {
-      saveReconnectToken(null);
-      currentPlayerId = null;
-      currentRoom = null;
+      clearMembership();
       codeElement.textContent = "";
       rosterElement.replaceChildren();
       waitingRoom.hidden = false;
@@ -309,21 +383,17 @@ export function bindWaitingRoom(socket) {
     }
     if (pendingReady !== null) {
       pendingReady = null;
-      updateReadyButton();
-      noticeElement.textContent = error?.message || "Readiness could not be updated. Please try again.";
+      if (currentRoom) renderRoom(currentRoom, error?.message || "Readiness could not be updated. Please try again.");
       return;
     }
     if (pendingSettings) {
       pendingSettings = false;
-      settingsButton.disabled = currentRoom?.state !== "waiting";
-      settingsButton.textContent = "Save settings";
-      noticeElement.textContent = error?.message || "Match settings could not be updated. Please try again.";
+      if (currentRoom) renderRoom(currentRoom, error?.message || "Match settings could not be updated. Please try again.");
       return;
     }
     if (pendingStart) {
       pendingStart = false;
-      updateStartButton();
-      noticeElement.textContent = error?.message || "The match could not be started.";
+      if (currentRoom) renderRoom(currentRoom, error?.message || "The match could not be started.");
     }
   });
 }

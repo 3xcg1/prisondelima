@@ -192,13 +192,14 @@ export function updateRoomVisibilityForSocket({ registry, socketId, visibility }
   return room;
 }
 
-export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds }) {
+export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds, visibility }) {
   const room = requireRoomHost(registry, socketId);
   if (room.state !== ROOM_STATE.WAITING) {
     throw new ValidationError("Room settings can only be changed while waiting.", "ROOM_NOT_EDITABLE");
   }
   room.settings.rounds = rounds;
   room.settings.turnTimerSeconds = turnTimerSeconds;
+  if (visibility !== undefined) room.settings.visibility = visibility;
   return room;
 }
 

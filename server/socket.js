@@ -230,7 +230,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       "room:settings:update",
       validateRoomSettingsUpdate,
       (settings) => {
-        const room = Object.hasOwn(settings, "visibility")
+        const room = !Object.hasOwn(settings, "rounds")
           ? updateRoomVisibilityForSocket({ registry: roomRegistry, socketId: socket.id, visibility: settings.visibility })
           : updateRoomMatchSettingsForSocket({ registry: roomRegistry, socketId: socket.id, ...settings });
         logger.info("room.settings_updated", {
