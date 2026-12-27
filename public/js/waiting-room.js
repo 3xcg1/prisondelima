@@ -33,7 +33,8 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   const reconnectStorageKey = "prisoners-dilemma.room-reconnect-token";
   let reconnectToken = null;
   let resumeRequestedSocketId = null;
-  let resumeRetryCount = 0;
+  let resumeRetryDeadline = null;
+  let resumeRetryWindowMs = 75_000; // Default heartbeat cycle plus room grace.
 
   try {
     reconnectToken = sessionStorage.getItem(reconnectStorageKey);
@@ -61,7 +62,10 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
     socket.emit("room:resume", { reconnectToken });
   };
 
-  socket.on("connection:ready", requestRoomResume);
+  socket.on("connection:ready", ({ resumeRetryWindowMs: windowMs }) => {
+    if (Number.isFinite(windowMs) && windowMs > 0) resumeRetryWindowMs = windowMs;
+    requestRoomResume();
+  });
   if (socket.connected) requestRoomResume();
 
   const updateSettingsControlVisibility = () => {
@@ -230,7 +234,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
     onMembershipChange(true);
     saveReconnectToken(token);
     socket.emit("room:resume:confirm", { reconnectToken: token });
-    resumeRetryCount = 0;
+    resumeRetryDeadline = null;
     clearTimeout(resumeRetryTimer);
     pendingReady = null;
     pendingSettings = false;
@@ -309,7 +313,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   const clearMembership = () => {
     clearTimeout(resumeRetryTimer);
     resumeRequestedSocketId = null;
-    resumeRetryCount = 0;
+    resumeRetryDeadline = null;
     recovering = false;
     pendingReady = null;
     pendingSettings = false;
@@ -346,7 +350,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   socket.on("disconnect", () => {
     clearTimeout(resumeRetryTimer);
     resumeRequestedSocketId = null;
-    resumeRetryCount = 0;
+    resumeRetryDeadline = null;
     if (pendingLeave) {
       clearMembership();
       return;
@@ -367,10 +371,11 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
       return;
     }
     if (error?.code === "PLAYER_STILL_CONNECTED") {
-      if (resumeRetryCount < 12 && reconnectToken) {
-        resumeRetryCount += 1;
+      if (!recovering || !reconnectToken) return;
+      resumeRetryDeadline ??= Date.now() + resumeRetryWindowMs;
+      if (Date.now() < resumeRetryDeadline) {
         resumeRequestedSocketId = null;
-        resumeRetryTimer = setTimeout(requestRoomResume, 250);
+        resumeRetryTimer = setTimeout(requestRoomResume, 500);
       } else {
         clearMembership();
         waitingRoom.hidden = false;

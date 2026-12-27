@@ -160,3 +160,24 @@ test("connected-only host promotion waits for a disconnected host and preserves 
   assert.equal(promoteRoomHost(room, { connectedOnly: true }), false);
   assert.equal(room.hostPlayerId, "player-guest");
 });
+
+for (const removal of ["leave", "expiry"]) {
+  test(`host ${removal} prefers the earliest connected successor and retains an offline fallback`, () => {
+    const registry = new RoomRegistry();
+    const room = registry.add(createRoomRecord({ code: "ABC234", host: host() }));
+    for (const [index, id] of ["offline", "first", "second"].entries()) {
+      registry.addPlayer(room.code, { ...host(id, id), ready: false, joinOrder: index + 1 });
+    }
+    registry.markDisconnected("offline", 10);
+    if (removal === "leave") registry.leaveForSocket("socket-host");
+    else {
+      registry.markDisconnected("socket-host", 20).player.reconnectTokenHash = "expired";
+      registry.expireDisconnectedPlayer("expired");
+    }
+    assert.equal(room.hostPlayerId, "first");
+    registry.leaveForSocket("first");
+    assert.equal(room.hostPlayerId, "second");
+    registry.leaveForSocket("second");
+    assert.equal(room.hostPlayerId, "offline");
+  });
+}

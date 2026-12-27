@@ -79,7 +79,12 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
   io.on("connection", (socket) => {
     matches.register(socket);
     logger.info("socket.connected", { socketId: socket.id });
-    socket.emit("connection:ready", { socketId: socket.id });
+    // The old transport may take a full heartbeat cycle to be marked disconnected.
+    const { pingInterval, pingTimeout } = io.engine.opts;
+    socket.emit("connection:ready", {
+      socketId: socket.id,
+      resumeRetryWindowMs: pingInterval + pingTimeout + RECONNECT_GRACE_MS,
+    });
 
     registerValidatedHandler(
       socket,

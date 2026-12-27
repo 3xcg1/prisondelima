@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env server/server.js",
     "dev": "node --env-file-if-exists=.env --watch server/server.js",
     "test": "node --test",
+    "test:dependencies": "npm audit --audit-level=high",
     "test:browser": "playwright test"
   },
   "dependencies": {

@@ -528,7 +528,7 @@ test("lobby recovery rebinds the same player, rotates credentials, and rejects s
   assert.equal(resumed.room.hostPlayerId, "guest-id");
   assert.equal(resumed.player.ready, true);
   assert.notEqual(resumed.reconnectToken, oldToken);
-  assert.throws(() => resumeRoomPlayerForSocket({ registry, socketId: "stale-replay", reconnectToken: oldToken, now: () => 102 }), { code: "INVALID_RECONNECT_TOKEN" });
+  assert.throws(() => resumeRoomPlayerForSocket({ registry, socketId: "stale-replay", reconnectToken: oldToken, now: () => 102 }), { code: "PLAYER_STILL_CONNECTED" });
   assert.throws(() => setRoomReadyForSocket({ registry, socketId: "host-socket", ready: false }), { code: "NOT_IN_ROOM" });
   assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 20, turnTimerSeconds: null }), { code: "FORBIDDEN" });
   assert.equal(setRoomReadyForSocket({ registry, socketId: "host-reconnected", ready: false }), room);
@@ -826,6 +826,11 @@ test("unexpected host disconnect preserves the lobby, migrates host, and reconne
   assert.equal(resumedRoom.players[0].isHost, false);
   assert.equal(resumedRoom.players[1].isHost, true);
 
+  // A confirmed replacement permanently retires the old token.
+  resumedClient.socket.emit("room:resume:confirm", { reconnectToken: rotatedToken });
+  const barrier = waitForEvent(resumedClient.socket, "connection:acknowledged");
+  resumedClient.socket.emit("connection:ack", { socketId: resumedClient.socket.id });
+  await barrier;
   const staleCredentialClient = await connectTestSocket(t);
   const staleTokenError = waitForEvent(staleCredentialClient.socket, "app:error");
   staleCredentialClient.socket.emit("room:resume", { reconnectToken });
@@ -869,7 +874,7 @@ test("unexpected guest disconnect is restored by the private token without a new
   guest.socket.connect();
   await waitForEvent(guest.socket, "connection:ready");
   guest.socket.emit("room:resume", { reconnectToken: reconnectTokens[1] });
-  assert.equal((await stale)[0].error.code, "INVALID_RECONNECT_TOKEN");
+  assert.equal((await stale)[0].error.code, "PLAYER_STILL_CONNECTED");
 });
 
 test("unexpected disconnect during countdown cancels the countdown and migrates the host", async (t) => {

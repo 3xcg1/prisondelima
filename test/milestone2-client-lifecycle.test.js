@@ -219,3 +219,33 @@ test("only one room mutation is pending, and an error unlocks the controls", () 
   assert.equal(f.el("#room-leave").disabled, false);
   assert.equal(f.el("#save-match-settings").disabled, false);
 });
+
+test("recovery keeps retrying beyond three seconds and stops on success", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const f = fixture({ savedToken: "original" });
+  f.trigger("connection:ready", { resumeRetryWindowMs: 75_000 });
+  for (let i = 0; i < 90; i++) {
+    f.trigger("app:error", { error: { code: "PLAYER_STILL_CONNECTED" } });
+    t.mock.timers.tick(500);
+  }
+  assert.equal(f.emitted.length, 91);
+  assert.ok(f.emitted.every(({ event, payload }) => event === "room:resume" && payload.reconnectToken === "original"));
+  f.identity("room:resumed");
+  t.mock.timers.tick(80_000);
+  assert.equal(f.emitted.length, 92);
+  assert.equal(f.emitted.at(-1).event, "room:resume:confirm");
+  assert.equal(f.token(), "private-token");
+});
+
+test("recovery respects the server retry window and releases the lobby", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const f = fixture({ savedToken: "original" });
+  f.trigger("connection:ready", { resumeRetryWindowMs: 1000 });
+  for (let i = 0; i < 3; i++) {
+    f.trigger("app:error", { error: { code: "PLAYER_STILL_CONNECTED" } });
+    t.mock.timers.tick(500);
+  }
+  assert.equal(f.emitted.length, 3);
+  assert.equal(f.input.disabled, false);
+  assert.equal(f.token(), null);
+});

@@ -154,7 +154,8 @@ export function promoteRoomHost(room, { connectedOnly = false } = {}) {
   const successor = room.players
     .filter((player) => player.playerId !== room.hostPlayerId &&
       (!connectedOnly || player.socketId !== null))
-    .sort((left, right) => left.joinOrder - right.joinOrder)[0];
+    .sort((left, right) => Number(left.socketId === null) - Number(right.socketId === null) ||
+      left.joinOrder - right.joinOrder)[0];
   if (!successor) return false;
 
   room.hostPlayerId = successor.playerId;
@@ -257,11 +258,10 @@ export class RoomRegistry {
     return undefined;
   }
 
-  /** A lost rotation response may retry its preceding credential while disconnected. */
+  /** Include closing sockets so the service can reject overlap as retryable. */
   findPlayerByPendingReconnectTokenHash(reconnectTokenHash) {
     for (const room of this.#rooms.values()) {
-      const player = room.players.find((member) => member.socketId === null &&
-        member.previousReconnectTokenHash === reconnectTokenHash);
+      const player = room.players.find((member) => member.previousReconnectTokenHash === reconnectTokenHash);
       if (player) return { room, player };
     }
     return undefined;

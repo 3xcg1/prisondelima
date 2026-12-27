@@ -269,11 +269,13 @@ test("a lost resume reply can retry its previous token until the replacement is 
   const firstReply = event(interrupted.socket, "room:resumed");
   interrupted.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
   await firstReply;
+  const retried = await connect(t);
+  const overlap = await rejected(retried, "room:resume", { reconnectToken: guest.reconnectToken });
+  assert.equal(overlap.code, "PLAYER_STILL_CONNECTED");
   // Simulate a client which never saved or confirmed the rotated credential.
   paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
   interrupted.socket.close();
   await paused;
-  const retried = await connect(t);
   const identity = event(retried.socket, "room:resumed");
   const recovered = event(retried.socket, "match:state", ({ match }) => match.phase === "choosing");
   retried.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
