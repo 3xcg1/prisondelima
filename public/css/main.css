@@ -10,6 +10,8 @@
 body { margin: 0; }
 
 .page-shell {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   display: grid;
   min-height: 100vh;
   place-items: center;
@@ -25,6 +27,7 @@ body { margin: 0; }
 }
 
 .page-content {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 1rem;
   width: min(100%, 48rem);

@@ -3,10 +3,10 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
 
-async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null) {
+async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null, names = ["Host", "Guest 1", "Guest 2"], hostOptions = {}) {
   const players = [];
   for (let index = 0; index < 3; index += 1) {
-    const context = await browser.newContext();
+    const context = await browser.newContext(index === 0 ? hostOptions : {});
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -16,13 +16,13 @@ async function openMatch(browser, rounds = "1", beforeNavigation = async () => {
     await expect(page.locator("#connection-status")).toContainText("Connected to");
   }
   const host = players[0].page;
-  await host.locator("#create-display-name").fill("Host");
+  await host.locator("#create-display-name").fill(names[0]);
   await host.locator("#create-room-form button").click();
   await expect(host.locator("#waiting-room-code")).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/);
   const code = await host.locator("#waiting-room-code").innerText();
   for (let index = 1; index < players.length; index += 1) {
     const page = players[index].page;
-    await page.locator("#join-display-name").fill(`Guest ${index}`);
+    await page.locator("#join-display-name").fill(names[index]);
     await page.locator("#join-room-code").fill(code);
     await page.locator("#join-room-form button").click();
     await expect(page.locator("#waiting-room-code")).toHaveText(code);
@@ -335,6 +335,39 @@ test("history retains both rounds when subsequent server updates contain only ne
       await page.locator("#game-history-round").selectOption("2");
       await expect(page.locator("#game-history tbody tr").filter({ hasText: "Guest 1" })).toContainText("Defect");
     }
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("mobile Chromium keeps long winner names, controls and round history usable", async ({ browser }) => {
+  const names = ["W", "M", "X"].map((letter) => letter.repeat(24));
+  const players = await openMatch(browser, "2", undefined, null, names, {
+    viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true,
+  });
+  try {
+    const host = players[0].page;
+    const history = host.locator("#game-history-round");
+    const checkWidth = async () => {
+      expect(await host.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    };
+    await checkWidth();
+    for (const { page } of players) await page.locator("#game-cooperate").click();
+    await expect(history).toHaveValue("1");
+    const firstOption = await history.locator("option").elementHandle();
+    for (const { page } of players) await page.locator("#game-next").click();
+    for (const { page } of players) await page.locator("#game-defect").click();
+    await expect(host.locator("#game-result")).toContainText(names[0]);
+    await expect(history).toHaveValue("2");
+    expect(await firstOption.evaluate((option) => option.isConnected)).toBe(true);
+    await checkWidth();
+    const row = host.locator("#game-history tbody tr").filter({ hasText: names[0] });
+    await expect(row).toContainText("Defect");
+    await history.selectOption("1");
+    await expect(row).toContainText("Cooperate");
+    await checkWidth();
+    await host.locator("#game-return").tap();
+    await expect(host.locator("#game-panel")).toBeHidden();
   } finally {
     await closePlayers(players);
   }

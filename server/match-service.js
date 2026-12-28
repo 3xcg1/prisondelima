@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
 import {
   createMatch, submitChoice, expireTurn, acknowledgeRound, pauseMatch,
-  resumeMatch, abortMatch, endMatch, serializeMatch,
+  resumeMatch, abortMatch, endMatch, createPublishSerializer,
 } from "./gameEngine.js";
 import { requireRoomHost, returnRoomToWaiting } from "./room-service.js";
 import { serializePublicRoom } from "./room-model.js";
@@ -31,13 +31,14 @@ export function createMatchController(io, logger, registry) {
       });
       publishedTransitions.set(match, transition);
     }
+    const serializeFor = createPublishSerializer(match);
     for (const player of room.players) {
       if (player.socketId) {
         const socket = io.sockets.sockets.get(player.socketId);
         if (!socket) continue;
         const previous = socket.data.matchHistory;
         const historyOffset = previous?.matchId === match.matchId ? previous.count : 0;
-        socket.emit("match:state", { match: serializeMatch(match, player.playerId, { historyOffset }) });
+        socket.emit("match:state", { match: serializeFor(player.playerId, { historyOffset }) });
         socket.data.matchHistory = { matchId: match.matchId, count: match.history.length };
       }
     }

@@ -88,16 +88,13 @@ export function bindGame(socket) {
         : `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${isHost() ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
     }
     find("#game-history-section").hidden = match.history.length === 0;
-    const previousSelection = selectedRound;
-    historyChoice.replaceChildren();
-    for (const round of match.history) {
-      const option = document.createElement("option");
-      option.value = String(round.round);
-      option.textContent = `Round ${round.round}`;
-      historyChoice.append(option);
+    // Completed rounds are sequential. A fresh page also fills the entire recovered history here.
+    for (let index = historyChoice.length; index < match.history.length; index += 1) {
+      const { round } = match.history[index];
+      historyChoice.add(new Option(`Round ${round}`, String(round)));
     }
-    if (!match.history.some((entry) => entry.round === previousSelection)) selectedRound = match.history.at(-1)?.round ?? null;
-    historyChoice.value = String(selectedRound ?? "");
+    const selectedIndex = selectedRound === null ? -1 : selectedRound - 1;
+    if (historyChoice.selectedIndex !== selectedIndex) historyChoice.selectedIndex = selectedIndex;
     renderHistory();
     updateTimer();
     if (!timerInterval) timerInterval = setInterval(updateTimer, 500);
@@ -148,12 +145,16 @@ export function bindGame(socket) {
       socket.connect();
       return;
     }
-    const snapshot = {
-      ...incoming,
-      history: [...previousHistory.slice(0, historyOffset), ...incoming.history],
-    };
-    const roundChanged = match?.matchId !== snapshot.matchId || match?.history.length !== snapshot.history.length;
-    if (roundChanged) selectedRound = snapshot.history.at(-1)?.round ?? null;
+    const newMatch = match?.matchId !== incoming.matchId;
+    const previousLength = previousHistory.length;
+    const history = historyOffset === 0 ? incoming.history : previousHistory;
+    if (historyOffset > 0) {
+      history.length = historyOffset;
+      for (const entry of incoming.history) history.push(entry);
+    }
+    const snapshot = { ...incoming, history };
+    if (newMatch || history.length < previousLength) historyChoice.replaceChildren();
+    if (newMatch || history.length !== previousLength) selectedRound = history.at(-1)?.round ?? null;
     const ownSnapshot = snapshot.players.find((player) => player.playerId === playerId);
     const phaseChanged = snapshot.round !== pendingRound || snapshot.phase !== pendingPhase;
     const acknowledged = (pending === "match:choose" && ownSnapshot.submitted) ||

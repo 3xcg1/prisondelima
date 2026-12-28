@@ -140,10 +140,12 @@ Use the documented branch, checkpoint, review, and verification rules in [Git Wo
 
 ## M3 gameplay and staging
 
+Run `npm test` and `npm run test:browser` for local regression coverage. The latter includes a phone-sized Chromium touch context and one browser driving 20 independent WebSocket clients. Use `npm run test:browser -- browser-tests/roster.spec.js` for just the full-room check. Leave `STAGING_URL` unset for local tests. Run `npm run test:dependencies` to check high-severity advisories.
+
 - [Gameplay rules and socket contract](docs/m3-gameplay-contract.md)
 - [Verification evidence and pending online acceptance](docs/milestone-3-verification.md)
 - [Beginner-friendly Render staging guide](docs/render-staging.md)
 
 The coordinator makes reviewed local commits after verification. You publish approved commits yourself. Render deployment remains a separately authorized action. The game uses one server instance and keeps live rooms/history in memory. Long unlimited matches retain growing history, with incremental delivery during ordinary updates and full history on recovery.
 
-Dependency maintenance updates the lockfile within existing version ranges. Runtime security results and remaining development-tool findings are recorded in the M3 verification notes. Profiles, durable history, AI and production-release certification remain later milestones.
+Dependency maintenance updates the lockfile within existing version ranges. Current dependency versions and audit results are recorded in the M3 verification notes. Profiles, durable history, AI and production-release certification remain later milestones.

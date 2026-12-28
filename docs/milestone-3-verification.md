@@ -1,6 +1,23 @@
 # M3 verification record
 
-## Protected baseline and GitHub comparison
+## 2026-12-28 handover
+
+Work remains in M3-12 and M3-13. After `git fetch origin`, clean main and origin/main both pointed to `c18398f` (0 ahead, 0 behind). This supersedes the historical branch comparison below. No deployment or push. Node 24.16.0. No build script.
+
+1. Baseline at session start passed 101 Node tests and 20 Chromium cases. The existing recovery corrections use a heartbeat-aware retry window. `npm ls ws` confirmed engine.io-client 6.6.9 and shared ws 8.23.4.
+2. All three agents completed and were closed. Frontend changed public/js/game.js, public/css/main.css and browser-tests/gameplay.spec.js. Backend changed server/gameEngine.js, server/match-service.js and test/milestone3-game-engine.test.js. Hosting research updated docs/render-staging.md. Coordinator reviewed and integrated, refined touch emulation and layout, added browser-tests/roster.spec.js, adjusted playwright.config.js and updated README.md, TODO.md, CHANGELOG.md, docs/m3-gameplay-contract.md and this record.
+3. Focused engine tests passed 22 cases. The agent measured median serialization per 20-player publish at 21.40 µs before and 7.60 µs after in memory. This excludes network costs. The full-room Playwright check passed alone with 20 sockets ready in 4553 ms on one local browser. Two equal groups switched choices between rounds. Each player finished on 86 points. Exactly one leave closed the room.
+4. First integration run passed 102 Node and 21 of 22 browser tests. Touch emulation exposed a 550px document at 360px. Constraining both page grids and wrapping unbroken text fixed the overflow. The unchanged width check passed in isolation.
+5. `npm start` logged port 3000. `curl -fsS http://localhost:3000/healthz` returned healthy JSON and `curl -fsS http://localhost:3000/lobby.html` returned the lobby page. SIGINT stopped the process. Production environment startup, headers, origin enforcement and replacement run locally in test/milestone3-staging.test.js.
+
+### Final local verification and continuation
+
+- `npm test` passed 102/102. `npm run test:dependencies` and `npm audit --omit=dev` each reported zero vulnerabilities. No package changes.
+- `LD_LIBRARY_PATH=/tmp/prison-browser-deps/extracted/usr/lib/x86_64-linux-gnu PLAYWRIGHT_BROWSERS_PATH=/tmp/prison-dilemma-browsers npm run test:browser` passed 22/22 including desktop and emulated phone, recovery, restart, and room closure. This command also ran with `-- browser-tests/roster.spec.js` and `-- --grep 'mobile Chromium'` separately. The full final run connected 20 automated clients in 4971 ms. These paths refer to preinstalled browser prerequisites on this machine.
+- `git diff --check` passed. The local checkpoint containing this record is titled “M3: verify full rooms and mobile play and reuse rankings and history”. Locate it with `git log -1 --oneline -- docs/milestone-3-verification.md`. No workers remain active.
+- Next session should check `git status -sb` and publication status, then confirm explicit approval for Render Free staging before creating anything. Use docs/render-staging.md for the deployment and online checklist. Verify the published revision, no-charge conditions, real devices and independent networks, provider restart and 20-client capacity. No public URL or physical-device evidence yet. Keep M3 open through that review. SQLite schema, migrations, backup and restore tests belong to M4 after approval. No database exists to test today.
+
+## Historical protected baseline and GitHub comparison
 
 Checkpoint `dda3669` exists and the repository was clean before M3. An authorized read-only fetch of GitHub references succeeded. GitHub main was `64c3ee5` and local main contained 25 additional commits, with zero GitHub-only commits. No push was performed. Subsequent M3 local commits add to this list.
 
@@ -65,7 +82,7 @@ The verification worker stopped before its last review completed. The coordinato
 
 Automated local tests establish local behaviour. Online Render, real-device and independent-network acceptance remain pending approval and service creation. M3 remains open for that acceptance and final review.
 
-## Dependency maintenance
+## Historical dependency maintenance (superseded by c18398f)
 
 Compatible `npm update` and non-forced `npm audit fix` were applied within existing package ranges. No direct dependency was added or removed and package.json version ranges remain intact. Runtime fixes include body-parser 2.4.0, engine.io 6.6.13, proxy-addr 2.0.8, qs 6.17.1, socket.io-adapter 2.5.9 and server-side ws 8.23.1. Compatible development updates include socket.io-client 4.8.4 and engine.io-client 6.6.8.
 

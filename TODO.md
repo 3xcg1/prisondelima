@@ -102,6 +102,8 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [x] Add incremental history delivery and retain complete history on recovery without silent truncation.
 - [x] Prepare production origin checks, resource bounds, safe health endpoint, graceful shutdown, startup retry feedback and beginner Render instructions.
 - [x] Update compatible dependencies within existing ranges and record runtime versus development-only audit findings.
+- [x] Prepare local and staging browser coverage for two rounds with 20 automated WebSocket clients, independent scores, hidden choices, room reset and cleanup.
+- [x] Exercise 360px Chromium touch emulation with long names, round history selection and rematch controls. Reuse history options and compute competition ranks once per publish.
 - [ ] Create/deploy Render staging after separate user approval and user-performed GitHub publication.
 - [ ] Complete online 3/20-player, independent-device/network, restart, cleanup and manual acceptance. Record exact human versus automated coverage.
 - [ ] Close M3 only after final acceptance. M3-12 and M3-13 remain open for online evidence and the final completion review. Their automated/local review portions are recorded in `docs/milestone-3-verification.md`.

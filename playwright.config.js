@@ -10,7 +10,7 @@ if (stagingUrl) {
 
 export default defineConfig({
   testDir: "./browser-tests",
-  testMatch: stagingUrl ? "gameplay.spec.js" : undefined,
+  testMatch: stagingUrl ? ["gameplay.spec.js", "roster.spec.js"] : undefined,
   grepInvert: stagingUrl ? /a real server restart/ : undefined,
   timeout: stagingUrl ? 90_000 : 50_000,
   expect: { timeout: stagingUrl ? 15_000 : 8_000 },
@@ -29,6 +29,7 @@ export default defineConfig({
     env: {
       PORT: "3107",
       NODE_ENV: "test",
+      CLIENT_ORIGIN: "http://127.0.0.1:3107",
       MAX_ROOM_PLAYERS: "20",
       SOCKET_PING_INTERVAL_MS: "1000",
       SOCKET_PING_TIMEOUT_MS: "1000",

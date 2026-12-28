@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## M3 local acceptance and staging checks — 2026-12-28
+
+- Reused competition ranks within a single broadcast while preserving personalized moves and history offsets. Updated round selection incrementally.
+- Constrained page grids and wrapped long names for phone screens. Added mobile Chromium and two-round 20-client checks, including final room closure.
+- Updated the free hosting comparison, recovery contract and current evidence. Public testing and persistent storage remain pending.
+
 ## M3 local multiplayer core and staging preparation — 2026-12-06
 
 - Added one shared fixed-roster Option C match with all-player hidden moves, all-pairs scoring, authoritative reveals/deadlines, round acknowledgement, history, standings, summary and play-again.

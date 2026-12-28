@@ -230,13 +230,34 @@ export function endMatch(match, now = Date.now()) {
   return match;
 }
 
+function competitionRanks(players) {
+  return players.map((player) => {
+    let rank = 1;
+    for (const other of players) {
+      if (other.score > player.score) rank += 1;
+    }
+    return rank;
+  });
+}
+
+/** Use only during one synchronous publish, before the match changes. */
+export function createPublishSerializer(match) {
+  const ranks = competitionRanks(match.players);
+  return (playerId, options) => projectMatch(match, playerId, options, ranks);
+}
+
 /** Project one player's view. Never serialize the private current-round choice map. */
-export function serializeMatch(match, playerId, { historyOffset = 0 } = {}) {
+export function serializeMatch(match, playerId, options = {}) {
+  return projectMatch(match, playerId, options);
+}
+
+function projectMatch(match, playerId, { historyOffset = 0 } = {}, ranks) {
   requirePlayer(match, playerId);
   const completedRounds = match.history.length;
   if (!Number.isInteger(historyOffset) || historyOffset < 0 || historyOffset > completedRounds) {
     throw new ValidationError("Invalid match history offset.", "INVALID_HISTORY_OFFSET");
   }
+  ranks ??= competitionRanks(match.players);
   return {
     matchId: match.matchId,
     round: match.round,
@@ -244,13 +265,13 @@ export function serializeMatch(match, playerId, { historyOffset = 0 } = {}) {
     revision: match.revision,
     settings: { ...match.settings },
     deadline: match.deadline,
-    players: match.players.map((player) => ({
+    players: match.players.map((player, index) => ({
       playerId: player.playerId,
       displayName: player.displayName,
       submitted: match.choices.has(player.playerId),
       acknowledged: match.acknowledged.has(player.playerId),
       score: player.score,
-      rank: 1 + match.players.filter((other) => other.score > player.score).length,
+      rank: ranks[index],
       roundsWon: player.roundsWon,
       roundsTied: player.roundsTied,
       roundsLost: player.roundsLost,

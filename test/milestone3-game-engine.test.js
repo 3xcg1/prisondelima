@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  abortMatch, acknowledgeRound, createMatch, endMatch, expireTurn,
+  abortMatch, acknowledgeRound, createMatch, createPublishSerializer, endMatch, expireTurn,
   pauseMatch, resumeMatch, serializeMatch, submitChoice,
 } from "../server/gameEngine.js";
 
@@ -346,4 +346,28 @@ test("invalid roster, settings and server clock are rejected", () => {
   assert.throws(() => matchWith(3, { rounds: 0 }), { code: "INVALID_MATCH_SETTING" });
   assert.throws(() => matchWith(3, { turnTimerSeconds: 1 }), { code: "INVALID_MATCH_SETTING" });
   assert.throws(() => pauseMatch(matchWith(), NaN), { code: "INVALID_MATCH_TIME" });
+});
+
+test("publish shares competition ranks while keeping choices and history per recipient", () => {
+  const match = matchWith(4);
+  const ranks = (view) => view.players.map((player) => player.rank);
+  assert.deepEqual(ranks(createPublishSerializer(match)("p0")), [1, 1, 1, 1]);
+  chooseAll(match, ["cooperate", "defect", "defect", "cooperate"]);
+  acknowledgeAll(match);
+  chooseAll(match, ["defect", "cooperate"], 1003);
+
+  const serializeFor = createPublishSerializer(match);
+  const first = serializeFor("p0", { historyOffset: 1 });
+  const second = serializeFor("p1");
+  assert.deepEqual(ranks(first), [3, 1, 1, 3]);
+  assert.deepEqual(first, serializeMatch(match, "p0", { historyOffset: 1 }));
+  assert.deepEqual(second, serializeMatch(match, "p1"));
+  assert.equal(first.ownChoice, "defect");
+  assert.equal(second.ownChoice, "cooperate");
+  assert.equal(serializeFor("p2").ownChoice, null);
+  assert.equal(first.history.length, 0);
+  assert.equal(second.history.length, 1);
+  first.players[0].rank = 99;
+  assert.equal(second.players[0].rank, 3);
+  assert.throws(() => serializeFor("unknown"));
 });
