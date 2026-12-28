@@ -1,6 +1,15 @@
 # M3 verification record
 
-## 2026-12-28 handover
+## 2026-12-28 Render preflight
+
+Started clean at `77a273d` matching the local origin/main tracking reference. One read-only reviewer checked Render limits and finished. Updated server/config.js, test/milestone3-staging.test.js, the environment example, staging and recovery docs, project records and the repository skill `$prepare-render-staging`. No account operations, deployment or push.
+
+- `npm test` passed 103/103. The full Chromium command below passed 22/22, including 20 automated connections. `npm ci --omit=dev --dry-run --no-audit --no-fund` succeeded. The dry run checked the install plan only. There is no build script.
+- `NODE_ENV=production RENDER=true RENDER_EXTERNAL_URL=https://pd-staging.onrender.com CLIENT_ORIGIN= PORT=10000 npm start` used simulated platform values locally. `curl -fsS http://localhost:10000/healthz` returned healthy JSON. `curl -fsSI http://localhost:10000/lobby.html` returned 200 with the expected WSS policy. The server stopped cleanly. No public hostname was contacted by these checks.
+- Codex quick_validate.py, skill link and UI metadata checks passed. Future session discovery remains to be confirmed.
+- Next, verify the intended GitHub SHA and approval before following [the staging guide](render-staging.md). Public TLS, cloud capacity, independent devices and online restart remain unverified. SQLite is still outside M3.
+
+## Earlier 2026-12-28 handover
 
 Work remains in M3-12 and M3-13. After `git fetch origin`, clean main and origin/main both pointed to `c18398f` (0 ahead, 0 behind). This supersedes the historical branch comparison below. No deployment or push. Node 24.16.0. No build script.
 

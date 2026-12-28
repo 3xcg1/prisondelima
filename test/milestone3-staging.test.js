@@ -6,14 +6,15 @@ import test, { before, after } from "node:test";
 import { io } from "socket.io-client";
 import { createConfig } from "../server/config.js";
 
-const allowedOrigin = "https://staging.example.test";
+const allowedOrigin = "https://pd-staging.onrender.com";
 let port;
 let child;
 
 async function start() {
   const processHandle = spawn(process.execPath, ["server/server.js"], {
     cwd: new URL("../", import.meta.url),
-    env: { ...process.env, NODE_ENV: "production", PORT: String(port), CLIENT_ORIGIN: allowedOrigin },
+    env: { ...process.env, NODE_ENV: "production", PORT: String(port), CLIENT_ORIGIN: "",
+      RENDER: "true", RENDER_EXTERNAL_URL: allowedOrigin },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -51,6 +52,19 @@ after(stop);
 test("production configuration requires an explicit browser origin", () => {
   assert.throws(() => createConfig({ NODE_ENV: "production" }), /CLIENT_ORIGIN/);
   assert.equal(createConfig({ NODE_ENV: "production", CLIENT_ORIGIN: allowedOrigin }).clientOrigin, allowedOrigin);
+});
+
+test("Render production uses only its assigned HTTPS origin unless explicitly overridden", () => {
+  const env = { NODE_ENV: "production", RENDER: "true", RENDER_EXTERNAL_URL: allowedOrigin };
+  assert.equal(createConfig(env).clientOrigin, allowedOrigin);
+  const custom = "https://play.example.test";
+  assert.equal(createConfig({ ...env, CLIENT_ORIGIN: custom }).clientOrigin, custom);
+  assert.throws(() => createConfig({ ...env, CLIENT_ORIGIN: "http://localhost" }), /CLIENT_ORIGIN/);
+  assert.throws(() => createConfig({ ...env, RENDER: "false" }), /CLIENT_ORIGIN/);
+  assert.equal(createConfig({ ...env, NODE_ENV: "development" }).clientOrigin, null);
+  for (const value of [undefined, "http://pd.onrender.com", allowedOrigin + ".invalid", allowedOrigin + "/path", custom]) {
+    assert.throws(() => createConfig({ ...env, RENDER_EXTERNAL_URL: value }), /RENDER_EXTERNAL_URL/);
+  }
 });
 
 function socketEvent(socket, event, timeout = 5_000) {

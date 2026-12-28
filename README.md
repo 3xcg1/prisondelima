@@ -51,7 +51,7 @@ Copy `.env.example` to `.env` for local overrides. Start/dev load this optional 
 | `PORT` | `3000` | HTTP server port. |
 | `MAX_ROOM_PLAYERS` | `20` | Maximum players per room (3–32). |
 | `NODE_ENV` | `development` | Runtime mode: `development`, `test`, or `production`. |
-| `CLIENT_ORIGIN` | Unset (`null`); example file uses `http://localhost:3000` | Enforced browser origin for polling and WebSockets. Required as an explicit HTTPS origin in production. |
+| `CLIENT_ORIGIN` | Unset (`null`); example file uses `http://localhost:3000` | Enforced browser origin for polling and WebSockets. Production requires HTTPS. On Render, omit this to use the assigned RENDER_EXTERNAL_URL. |
 | `SOCKET_PING_INTERVAL_MS` | `25000` | Socket.IO heartbeat interval in milliseconds. |
 | `SOCKET_PING_TIMEOUT_MS` | `20000` | Socket.IO heartbeat timeout in milliseconds. |
 

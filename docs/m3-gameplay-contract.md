@@ -49,6 +49,6 @@ Snapshots contain match identity, round, phase, revision, settings, deadline, al
 
 ## Resource and staging boundaries
 
-Socket.IO limits incoming packets to 16 KiB. Validated events share a 120-request per-socket 10-second window. Production requires an explicit HTTPS `CLIENT_ORIGIN` and checks origins on polling and WebSocket handshakes. Native clients without an Origin remain subject to member credentials and event validation. These controls do not constitute private invitation authentication.
+Socket.IO limits incoming packets to 16 KiB. Validated events share a 120-request per-socket 10-second window. Production requires a single HTTPS origin (explicit `CLIENT_ORIGIN` or the Render-provided `RENDER_EXTERNAL_URL` on Render) and checks origins on polling and WebSocket handshakes. Native clients without an Origin remain subject to member credentials and event validation. These controls do not constitute private invitation authentication.
 
 History remains in memory, with incremental normal delivery and full snapshots on initial connection/recovery. The browser renders one selected round at a time. Long unlimited matches grow memory and can consume substantial bandwidth. No silent history truncation is applied. Production sizing and durable history remain later work. M3 staging uses one instance because room state is process-local.

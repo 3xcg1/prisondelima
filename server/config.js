@@ -93,7 +93,15 @@ export function createConfig(environment = process.env) {
     );
   }
 
-  const clientOrigin = parseClientOrigin(environment.CLIENT_ORIGIN);
+  // The final Render hostname is assigned during service creation.
+  let origin = environment.CLIENT_ORIGIN;
+  if (!origin && nodeEnv === "production" && environment.RENDER === "true") {
+    origin = environment.RENDER_EXTERNAL_URL;
+    if (!/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(origin ?? "")) {
+      throw new ConfigurationError("Set CLIENT_ORIGIN or provide a valid Render HTTPS origin in RENDER_EXTERNAL_URL.");
+    }
+  }
+  const clientOrigin = parseClientOrigin(origin);
   if (nodeEnv === "production" && (!clientOrigin || !clientOrigin.startsWith("https://"))) {
     throw new ConfigurationError("CLIENT_ORIGIN must be an explicit HTTPS origin in production.");
   }

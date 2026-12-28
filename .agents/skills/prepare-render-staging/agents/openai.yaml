@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prepare Render Staging"
+  short_description: "Check multiplayer staging readiness for Render Free"
+  default_prompt: "Use $prepare-render-staging to verify this game locally and report what remains before deployment."

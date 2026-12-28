@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3 Render preparation — 2026-12-28
+
+- Validate the assigned HTTPS origin on Render when no override is configured. Added production configuration tests, corrected first-deploy instructions and added the repository skill `$prepare-render-staging`.
+
 ## M3 local acceptance and staging checks — 2026-12-28
 
 - Reused competition ranks within a single broadcast while preserving personalized moves and history offsets. Updated round selection incrementally.
