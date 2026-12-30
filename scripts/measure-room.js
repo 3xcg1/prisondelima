@@ -13,6 +13,8 @@ assert.ok([2, 8, 20, 32, 40, 60].includes(count), "Pass a planned M3.5 room size
 // Stay inside the application event budget even in a tight burst.
 const rounds = Number(process.argv[3] ?? 1);
 assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 25, "Use 1 to 25 rounds per burst");
+const reconnects = Number(process.argv[4] ?? 1);
+assert.ok(Number.isInteger(reconnects) && reconnects >= 1 && reconnects < count, "Reconnect 1 to count - 1 guests");
 const roomRegistry = new RoomRegistry({ maxPlayers: Math.max(3, count) });
 const http = createServer();
 const server = new Server(http, { maxHttpBufferSize: 16_384 });
@@ -112,17 +114,22 @@ try {
       advanceTimes.push(performance.now() - advance);
     }
   }
-  const disconnected = receive(host, "room:updated", ({ room }) => room.players.some(p => !p.connected));
-  others[0].close();
+  const disconnected = receive(host, "room:updated", ({ room }) =>
+    room.players.filter(p => !p.connected).length === reconnects);
+  for (const guest of others.slice(0, reconnects)) guest.close();
   await disconnected;
   const recovery = performance.now();
-  const replacement = await connect();
-  const snapshot = receive(replacement, "match:state");
-  replacement.emit("room:resume", { reconnectToken: joined[0].reconnectToken });
-  assert.deepEqual((await snapshot).match.history, expected);
+  await Promise.all(joined.slice(0, reconnects).map(async ({ reconnectToken }) => {
+    const replacement = await connect();
+    const snapshot = receive(replacement, "match:state");
+    replacement.emit("room:resume", { reconnectToken });
+    const { match } = await snapshot;
+    assert.equal(match.matchId, matchId);
+    assert.deepEqual(match.history, expected);
+  }));
   const p95 = times => times.length
     ? Math.round(times.sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1]) : null;
-  console.log(JSON.stringify({ count, rounds, submitAndEditP95Ms: p95(submitTimes),
+  console.log(JSON.stringify({ count, rounds, reconnects, submitAndEditP95Ms: p95(submitTimes),
     closeP95Ms: p95(closeTimes), advanceP95Ms: p95(advanceTimes), recoverMs: Math.round(performance.now() - recovery),
     matchStateBytes: bytes, processPeakRssKiB: process.resourceUsage().maxRSS }));
 } finally {
