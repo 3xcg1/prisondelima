@@ -86,6 +86,25 @@ test("three browser players complete an all-pairs match and return together for 
       await expect(page.locator("#room-ready-toggle")).toHaveText("Mark ready");
       await expect(page.locator("#room-roster li")).toHaveCount(3);
     }
+    // Keep the same three browser sessions to catch stale match state on rematch.
+    await expect(host.locator("#room-start")).toBeDisabled();
+    for (const { page } of players) await page.locator("#room-ready-toggle").click();
+    await host.locator("#room-start").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-panel")).toBeVisible();
+      await expect(page.locator("#game-summary")).toBeHidden();
+      await expect(page.locator("#game-history-round option")).toHaveCount(0);
+      const standings = page.locator("#game-standings tbody");
+      await expect(standings.locator("td:nth-child(4)")).toHaveText(["—", "—", "—"]);
+      await expect(standings.locator("td:nth-child(5)")).toHaveText(["0", "0", "0"]);
+      await page.locator("#game-cooperate").click();
+    }
+    await host.locator("#game-close").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-summary")).toBeVisible();
+      await expect(page.locator("#game-history-round option")).toHaveCount(1);
+      await expect(page.locator("#game-standings tbody td:nth-child(5)")).toHaveText(["6", "6", "6"]);
+    }
   } finally {
     await closePlayers(players);
   }

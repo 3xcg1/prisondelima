@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Rematch regression
+
+- Play two complete matches in the same three browser sessions. Check that readiness, last-round awards, totals and history reset before the second match.
+
 ## M3.5 — Local capacity checks
 
 - Measure multi-round edits, closure, advancement and history recovery across six room sizes, including simultaneous guest reconnections. Exercise the current mobile renderer with 60 players and 1,000 rounds in Chromium. Runtime room limits remain unchanged.
