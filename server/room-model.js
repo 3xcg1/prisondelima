@@ -14,6 +14,9 @@ export const ROOM_LIMITS = Object.freeze({
   MAX_ACTIVE_ROOMS: 1_000,
 });
 
+// A mode may be accepted only when the engine implements its awards.
+export const DEFAULT_SCORING_MODE = "pairwise";
+
 export const MATCH_SETTING_LIMITS = Object.freeze({
   MIN_CUSTOM_ROUNDS: 1,
   MAX_CUSTOM_ROUNDS: 1_000,
@@ -62,7 +65,7 @@ export function createRoomRecord({ code, host, createdAt = Date.now(), maxPlayer
     state: ROOM_STATE.WAITING,
     hostPlayerId: player.playerId,
     players: [player],
-    settings: { rounds: 5, turnTimerSeconds: null, visibility: "private" },
+    settings: { scoringMode: DEFAULT_SCORING_MODE, rounds: 5, turnTimerSeconds: null, visibility: "private" },
     createdAt,
   };
 }
@@ -125,6 +128,7 @@ export function assertRoomRecord(room) {
     throw new TypeError("Room host must be a member of the room.");
   }
   if (!room.settings || typeof room.settings !== "object" ||
+      room.settings.scoringMode !== DEFAULT_SCORING_MODE ||
       !(room.settings.rounds === null || (Number.isInteger(room.settings.rounds) &&
         room.settings.rounds >= MATCH_SETTING_LIMITS.MIN_CUSTOM_ROUNDS &&
         room.settings.rounds <= MATCH_SETTING_LIMITS.MAX_CUSTOM_ROUNDS)) ||

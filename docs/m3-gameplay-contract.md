@@ -8,6 +8,12 @@ Keep the existing server progression controls. Each member sends `match:next` wi
 
 Only the host can finish an unlimited match during reveal. The browser now sends `match:end` with `{matchId, round}`. This supersedes the historical identity-only request below. Clients must reload to use the new request format. Binding it to the visible round prevents delayed requests from terminating a later reveal.
 
+## M3.5-06 scoring settings
+
+The host may include `scoringMode` in a waiting-room `room:settings:update` alongside `rounds` and `turnTimerSeconds`, with optional `visibility`. Omitting the field preserves the current setting. New rooms default to `pairwise`. The visibility-only request is unchanged. The server includes the mode in room settings, copies it into the match at start and returns it on resumption.
+
+Only `pairwise` currently produces playable awards. The protocol recognizes `collective` and `hybrid` so an unavailable scorer can be distinguished from malformed input. A host requesting either receives `SCORING_MODE_UNAVAILABLE` before any settings change. Guests receive `FORBIDDEN` for a recognized mode. After countdown starts even the host receives `ROOM_NOT_EDITABLE`. Unknown modes fail validation with `INVALID_ROOM_SETTING`. Direct engine creation also rejects unsupported modes to prevent accidental pairwise results.
+
 ## M3.5-05 deadline-preserving recovery
 
 A temporary disconnect changes room connectivity only. It does not alter the match phase, deadline, choice or private version. Other members may continue. The current host keeps authority during the existing 30-second grace window. Guests cannot close on behalf of a missing host. A timed round closes on schedule, including when the host is offline. An untimed round still needs the host to return and close it.

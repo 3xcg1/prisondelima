@@ -7,6 +7,7 @@ import { io } from "socket.io-client";
 
 let server;
 let address;
+let output = "";
 
 function event(socket, name, predicate = () => true, timeout = 6_000) {
   return new Promise((resolve, reject) => {
@@ -37,7 +38,6 @@ before(async () => {
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
-    let output = "";
     const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${output}`)), 5_000);
     server.once("error", (error) => { clearTimeout(timer); reject(error); });
     server.stdout.on("data", (chunk) => {
@@ -51,9 +51,12 @@ before(async () => {
 
 after(async () => {
   if (server && server.exitCode === null) {
-    const exited = once(server, "exit");
+    const exited = once(server, "close");
     server.kill();
     await exited;
+    // Check both streams after they drain. Never print potentially sensitive output.
+    assert.ok(!/"(?:reconnectToken|ownChoice|choices|choice|votes)"\s*:|"(?:defect|cooperate)"/.test(output),
+      "server logs must omit credentials and private game data");
   }
 });
 
@@ -94,6 +97,7 @@ async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null) {
   players[0].socket.emit("room:start", {});
   for (const { match } of await Promise.all(starting)) {
     assert.equal(match.players.length, count);
+    assert.equal(match.settings.scoringMode, "pairwise");
   }
   return { players, code: initial.room.code };
 }
@@ -122,6 +126,9 @@ async function rejected(player, name, payload) {
 test("only the host can close a fully submitted round and reveal the latest private edits once", async (t) => {
   const { players: [host, guest] } = await matchRoom(t, 2);
   const request = { matchId: host.latest.matchId, round: 1 };
+  assert.equal((await rejected(host, "room:settings:update", {
+    rounds: 20, turnTimerSeconds: 60, scoringMode: "pairwise",
+  })).code, "ROOM_NOT_EDITABLE");
   assert.equal((await rejected(host, "match:close", request)).code, "VOTES_INCOMPLETE");
   await rejected(host, "match:close", { ...request, score: 1 });
   await rejected(host, "match:choose", { ...request, choice: "defect", choiceVersion: -1 });
@@ -268,6 +275,7 @@ test("a disconnected player resumes the same deadline and editable choice with p
   assert.equal(identity.playerId, guest.playerId);
   assert.notEqual(identity.reconnectToken, guest.reconnectToken);
   assert.equal(match.matchId, original.matchId);
+  assert.deepEqual(match.settings, original.settings);
   assert.equal(match.round, 1);
   assert.equal(match.deadline, original.deadline);
   assert.equal(match.ownChoice, "cooperate");
@@ -330,6 +338,7 @@ test("a lost resume reply can retry its previous token until the replacement is 
   const { match } = await recovered;
   assert.equal(replacement.playerId, guest.playerId);
   assert.equal(match.matchId, original.matchId);
+  assert.deepEqual(match.settings, original.settings);
   assert.equal(match.ownChoice, "cooperate");
   retried.socket.emit("room:resume:confirm", { reconnectToken: replacement.reconnectToken });
   const barrier = event(retried.socket, "connection:acknowledged");

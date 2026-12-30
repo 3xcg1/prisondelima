@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Server scoring settings and regression checks
+
+- Include the active scoring mode in room, match and reconnect snapshots. Preserve legacy requests and reject unsupported modes atomically. Pairwise remains the only playable scorer.
+- Exercise host permissions, settings during play and private data exclusion in gameplay logs.
+
 ## M3.5 — Rematch regression
 
 - Play two complete matches in the same three browser sessions. Check that readiness, last-round awards, totals and history reset before the second match.

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
-import { ROOM_LIMITS, ROOM_STATE, createRoomRecord, promoteRoomHost, transitionRoomState } from "./room-model.js";
+import { DEFAULT_SCORING_MODE, ROOM_LIMITS, ROOM_STATE, createRoomRecord, promoteRoomHost, transitionRoomState } from "./room-model.js";
 
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -204,11 +204,15 @@ export function updateRoomVisibilityForSocket({ registry, socketId, visibility }
   return room;
 }
 
-export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds, visibility }) {
+export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds, visibility, scoringMode }) {
   const room = requireRoomHost(registry, socketId);
   if (room.state !== ROOM_STATE.WAITING) {
     throw new ValidationError("Room settings can only be changed while waiting.", "ROOM_NOT_EDITABLE");
   }
+  if (scoringMode !== undefined && scoringMode !== DEFAULT_SCORING_MODE) {
+    throw new ValidationError("This scoring mode is unavailable.", "SCORING_MODE_UNAVAILABLE");
+  }
+  if (scoringMode !== undefined) room.settings.scoringMode = scoringMode;
   room.settings.rounds = rounds;
   room.settings.turnTimerSeconds = turnTimerSeconds;
   if (visibility !== undefined) room.settings.visibility = visibility;

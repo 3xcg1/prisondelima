@@ -480,8 +480,15 @@ test("only the host can update match settings while waiting", () => {
   const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
   registry.addPlayer(room.code, { playerId: "guest-id", displayName: "Guest", socketId: "guest-socket", ready: false, joinOrder: 1 });
   assert.equal(updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 20, turnTimerSeconds: 60 }), room);
-  assert.deepEqual(room.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private" });
+  assert.deepEqual(room.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private", scoringMode: "pairwise" });
   assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "guest-socket", rounds: 50, turnTimerSeconds: 90 }), { code: "FORBIDDEN" });
+  const before = { ...room.settings };
+  for (const scoringMode of ["collective", "hybrid"]) {
+    assert.throws(() => updateRoomMatchSettingsForSocket({
+      registry, socketId: "host-socket", rounds: 50, turnTimerSeconds: 90, visibility: "public", scoringMode,
+    }), { code: "SCORING_MODE_UNAVAILABLE" });
+    assert.deepEqual(room.settings, before);
+  }
   assert.equal(room.settings.rounds, 20);
   room.state = "countdown";
   assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 50, turnTimerSeconds: 90 }), { code: "ROOM_NOT_EDITABLE" });
@@ -814,7 +821,7 @@ test("unexpected host disconnect preserves the lobby, migrates host, and reconne
   assert.deepEqual(resumedRoom, thirdRoom);
   assert.equal(resumedRoom.players[0].connected, true);
   assert.equal(resumedRoom.players[0].ready, true);
-  assert.deepEqual(resumedRoom.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private" });
+  assert.deepEqual(resumedRoom.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private", scoringMode: "pairwise" });
   assert.equal(resumedRoom.players[0].isHost, false);
   assert.equal(resumedRoom.players[1].isHost, true);
 
@@ -923,7 +930,7 @@ test("host match settings are broadcast to both clients and non-host changes are
   hostClient.socket.emit("room:settings:update", { rounds: 20, turnTimerSeconds: 60 });
   const [{ room: hostRoom }] = await hostSnapshot;
   const [{ room: guestRoom }] = await guestSnapshot;
-  assert.deepEqual(hostRoom.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private" });
+  assert.deepEqual(hostRoom.settings, { rounds: 20, turnTimerSeconds: 60, visibility: "private", scoringMode: "pairwise" });
   assert.deepEqual(guestRoom.settings, hostRoom.settings);
   assert.deepEqual((await hostAck)[0].room.settings, hostRoom.settings);
 
@@ -1068,7 +1075,17 @@ test("lobby form helpers normalize valid values and reject invalid names and roo
 test("combined visibility, rounds and timer updates are atomic, synchronized and host-only", async (t) => {
   const { clients } = await createRoomWithClients(t, 3);
   const [host, guest] = clients;
-  const settings = { rounds: 37, turnTimerSeconds: 60, visibility: "public" };
+  const settings = { rounds: 37, turnTimerSeconds: 60, visibility: "public", scoringMode: "pairwise" };
+  for (const scoringMode of ["collective", "hybrid"]) {
+    for (const [client, code] of [[guest, "FORBIDDEN"], [host, "SCORING_MODE_UNAVAILABLE"]]) {
+      const denied = waitForEvent(client.socket, "app:error");
+      client.socket.emit("room:settings:update", { ...settings, scoringMode });
+      assert.equal((await denied)[0].error.code, code);
+    }
+  }
+  for (const scoringMode of [null, 1, {}, "unknown"]) {
+    assert.throws(() => validateRoomSettingsUpdate({ ...settings, scoringMode }), { code: "INVALID_ROOM_SETTING" });
+  }
   assert.deepEqual(validateRoomSettingsUpdate(settings), settings);
   assert.throws(() => validateRoomSettingsUpdate({ ...settings, visibility: "secret" }), { code: "INVALID_ROOM_SETTING" });
   assert.throws(() => validateRoomSettingsUpdate({ ...settings, rounds: 0 }), { code: "INVALID_ROOM_SETTING" });

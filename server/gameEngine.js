@@ -1,5 +1,5 @@
 import { ValidationError } from "./errors.js";
-import { ROOM_LIMITS } from "./room-model.js";
+import { DEFAULT_SCORING_MODE, ROOM_LIMITS } from "./room-model.js";
 
 const CHOICES = new Set(["cooperate", "defect"]);
 const TERMINAL_PHASES = new Set(["finished", "aborted"]);
@@ -43,7 +43,8 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
     }
     playerIds.add(player.playerId);
   }
-  if (!settings || !(settings.rounds === null ||
+  const scoringMode = settings?.scoringMode === undefined ? DEFAULT_SCORING_MODE : settings.scoringMode;
+  if (scoringMode !== DEFAULT_SCORING_MODE || !settings || !(settings.rounds === null ||
       (Number.isInteger(settings.rounds) && settings.rounds >= 1 && settings.rounds <= 1000)) ||
       ![null, 30, 60, 90].includes(settings.turnTimerSeconds)) {
     throw new ValidationError("Invalid match settings.", "INVALID_MATCH_SETTING");
@@ -53,7 +54,7 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
     round: 1,
     phase: "choosing",
     revision: 1,
-    settings: { rounds: settings.rounds, turnTimerSeconds: settings.turnTimerSeconds },
+    settings: { scoringMode, rounds: settings.rounds, turnTimerSeconds: settings.turnTimerSeconds },
     players: players.map(({ playerId, displayName }) => ({
       playerId, displayName, score: 0, roundsWon: 0, roundsTied: 0, roundsLost: 0,
       cooperateCount: 0, defectCount: 0, cooperationStreak: 0, defectionStreak: 0,

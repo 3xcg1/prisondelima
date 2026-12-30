@@ -473,3 +473,10 @@ test("a silent group's missing move is distinct from a tied vote and a silent ro
   assert.equal(tallyVotes(players.slice(2), choices).move, "cooperate");
   assert.equal(tallyVotes(players, choices).move, "cooperate");
 });
+
+test("match creation never substitutes pairwise awards for another requested mode", () => {
+  assert.equal(matchWith().settings.scoringMode, "pairwise");
+  for (const scoringMode of ["collective", "hybrid", null, "unknown"]) {
+    assert.throws(() => matchWith(3, { scoringMode }), { code: "INVALID_MATCH_SETTING" });
+  }
+});

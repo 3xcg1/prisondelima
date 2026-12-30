@@ -159,9 +159,14 @@ export function validateRoomSettingsUpdate(payload) {
     return { visibility: payload.visibility };
   }
   const includesVisibility = Object.hasOwn(payload, "visibility");
-  requireExactKeys(payload, includesVisibility
-    ? ["rounds", "turnTimerSeconds", "visibility"]
-    : ["rounds", "turnTimerSeconds"]);
+  const includesScoring = Object.hasOwn(payload, "scoringMode");
+  const fields = ["rounds", "turnTimerSeconds"];
+  if (includesVisibility) fields.push("visibility");
+  if (includesScoring) fields.push("scoringMode");
+  requireExactKeys(payload, fields);
+  if (includesScoring && !["pairwise", "collective", "hybrid"].includes(payload.scoringMode)) {
+    throw new ValidationError("Invalid scoring mode.", "INVALID_ROOM_SETTING");
+  }
   if (includesVisibility && !["public", "private"].includes(payload.visibility)) {
     throw new ValidationError("visibility must be public or private.", "INVALID_ROOM_SETTING");
   }
@@ -174,6 +179,7 @@ export function validateRoomSettingsUpdate(payload) {
     throw new ValidationError("turnTimerSeconds must be 30, 60, 90, or null for no timer.", "INVALID_ROOM_SETTING");
   }
   return { rounds: payload.rounds, turnTimerSeconds: payload.turnTimerSeconds,
+    ...(includesScoring ? { scoringMode: payload.scoringMode } : {}),
     ...(includesVisibility ? { visibility: payload.visibility } : {}) };
 }
 
