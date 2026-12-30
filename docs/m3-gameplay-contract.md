@@ -6,7 +6,7 @@ The user approved Option C implementation and Render Free staging preparation af
 
 ## Match rules
 
-Every room member becomes an active participant when countdown completes. The roster remains fixed for the match. Existing start eligibility requires the host and at least three connected ready members. Additional unready members participate too. A roster member still in disconnected grace causes the new match to pause until recovery or expiry. Default capacity remains 20 and existing configuration supports up to 32.
+Every room member becomes an active participant when countdown completes. The roster remains fixed for the match. Only the host can start from waiting. At least two connected members must be ready. In a two-player room both must be ready and each round scores one pair. Additional unready members participate too. A roster member still in disconnected grace causes the new match to pause until recovery or expiry. Default capacity remains 20 and existing configuration supports up to 32.
 
 Every player locks one cooperate or defect choice each round. For every unordered pair, CC awards 3/3, CD awards 0/5, DC awards 5/0, and DD awards 1/1. Each player's round score sums all opponents. Twenty players produce 190 interactions. Three choices C,C,D produce 3,3,10 points.
 

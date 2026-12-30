@@ -30,7 +30,7 @@ test("room model defines a bounded waiting room owned by a server-assigned host"
   assert.equal(room.players[0].ready, false);
   assert.deepEqual(room.settings, { rounds: 5, turnTimerSeconds: null, visibility: "private" });
   assert.equal(room.createdAt, 123);
-  assert.equal(ROOM_LIMITS.MIN_PLAYERS_TO_START, 3);
+  assert.equal(ROOM_LIMITS.MIN_PLAYERS_TO_START, 2);
   assert.equal(ROOM_LIMITS.DEFAULT_MAX_PLAYERS, 20);
   assert.equal(ROOM_LIMITS.MAX_ACTIVE_ROOMS, 1_000);
 });

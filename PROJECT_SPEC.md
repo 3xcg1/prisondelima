@@ -280,7 +280,7 @@ GAME STATES
 ====================================================
 
 
-M3 uses the approved Option C architecture. One shared match includes every room member in a fixed active roster. Each player locks one hidden Cooperate or Defect move per round. That move applies against every other participant. The server evaluates every unordered pair exactly once and sums each player's pairwise points. Default capacity remains 20 and minimum start eligibility remains three connected ready players. Existing configurable capacity remains supported.
+M3 uses the approved Option C architecture. One shared match includes every room member in a fixed active roster. Each player locks one hidden Cooperate or Defect move per round. That move applies against every other participant. The server evaluates every unordered pair exactly once and sums each player's pairwise points. Default capacity remains 20 and minimum start eligibility is two connected ready players. Existing configurable capacity remains supported.
 
 All players share choosing, reveal, paused, finished and aborted phases. A player's locked status is public, while their move remains private until round resolution. The final configured round resolves directly to finished. Every participant acknowledges a reveal before the next shared round. Missing choices at an enabled server deadline become Defect and are labelled as timeouts. No-timer rounds wait for every choice. The host can end unlimited matches after a completed reveal.
 
@@ -681,8 +681,8 @@ Ready System
 
 - Ready button
 - Not Ready button
-- Rooms support 3–20 players by default; the maximum capacity is configurable.
-- Only the host can start, with at least three connected players ready.
+- Rooms support 2–20 players by default; the maximum capacity is configurable.
+- Only the host can start, with at least two connected players ready.
 - The server broadcasts one synchronized 3–2–1 pre-match countdown before the match-start transition
 - An explicit leave during countdown cancels it and returns the remaining room to waiting
 
@@ -764,7 +764,7 @@ Definition of Done
 
 A milestone is complete only when:
 
-- All 3–20 active players can complete one shared match successfully.
+- All 2–20 active players can complete one shared match successfully.
 - Hidden choices remain hidden until all participants submit or the server deadline resolves the round.
 - Simultaneous reveal works correctly.
 - Score calculation follows the Prisoner's Dilemma payoff matrix.

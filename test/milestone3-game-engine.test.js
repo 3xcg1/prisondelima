@@ -44,6 +44,12 @@ test("Option C all-pairs scoring agrees with independent count formulas for 3 th
   }
 });
 
+test("two players resolve a single pair", () => {
+  const match = matchWith(2);
+  chooseAll(match, ["cooperate", "defect"]);
+  assert.deepEqual(match.history[0].points, { p0: 0, p1: 5 });
+});
+
 test("three mixed choices award 3,3,10 and twenty mixed choices award 54 to cooperators and 95 to defector", () => {
   const three = matchWith();
   chooseAll(three, ["cooperate", "cooperate", "defect"]);
@@ -341,7 +347,7 @@ test("history offsets reject invalid ranges and skip copying previously delivere
 });
 
 test("invalid roster, settings and server clock are rejected", () => {
-  assert.throws(() => matchWith(2), { code: "INVALID_MATCH" });
+  assert.throws(() => matchWith(1), { code: "INVALID_MATCH" });
   assert.throws(() => matchWith(33), { code: "INVALID_MATCH" });
   assert.throws(() => matchWith(3, { rounds: 0 }), { code: "INVALID_MATCH_SETTING" });
   assert.throws(() => matchWith(3, { turnTimerSeconds: 1 }), { code: "INVALID_MATCH_SETTING" });

@@ -6,7 +6,8 @@ export const ROOM_STATE = Object.freeze({
 });
 
 export const ROOM_LIMITS = Object.freeze({
-  MIN_PLAYERS_TO_START: 3,
+  MIN_PLAYERS_TO_START: 2,
+  MIN_CONFIGURED_PLAYERS: 3,
   DEFAULT_MAX_PLAYERS: 20,
   MAX_CONFIGURED_PLAYERS: 32,
   MAX_ACTIVE_ROOMS: 1_000,
@@ -41,8 +42,8 @@ export function createRoomRecord({ code, host, createdAt = Date.now(), maxPlayer
   if (!Number.isFinite(createdAt) || createdAt < 0) {
     throw new TypeError("Room creation time must be a non-negative timestamp.");
   }
-  if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_PLAYERS_TO_START || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
-    throw new RangeError(`maxPlayers must be between ${ROOM_LIMITS.MIN_PLAYERS_TO_START} and ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS}.`);
+  if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_CONFIGURED_PLAYERS || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
+    throw new RangeError(`maxPlayers must be between ${ROOM_LIMITS.MIN_CONFIGURED_PLAYERS} and ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS}.`);
   }
 
   const normalizedCode = code.trim().toUpperCase();
@@ -100,7 +101,7 @@ export function assertRoomRecord(room) {
     throw new TypeError("Room record has an unsupported state.");
   }
   const maxPlayers = room.maxPlayers ?? ROOM_LIMITS.DEFAULT_MAX_PLAYERS;
-  if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_PLAYERS_TO_START || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS ||
+  if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_CONFIGURED_PLAYERS || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS ||
       !Array.isArray(room.players) || room.players.length === 0 || room.players.length > maxPlayers) {
     throw new TypeError(`Room must contain between 1 and ${maxPlayers} players.`);
   }
@@ -177,8 +178,8 @@ export class RoomRegistry {
       throw new RangeError(`maxRooms must be between 1 and ${ROOM_LIMITS.MAX_ACTIVE_ROOMS}.`);
     }
     this.#maxRooms = maxRooms;
-    if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_PLAYERS_TO_START || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
-      throw new RangeError(`maxPlayers must be between ${ROOM_LIMITS.MIN_PLAYERS_TO_START} and ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS}.`);
+    if (!Number.isInteger(maxPlayers) || maxPlayers < ROOM_LIMITS.MIN_CONFIGURED_PLAYERS || maxPlayers > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
+      throw new RangeError(`maxPlayers must be between ${ROOM_LIMITS.MIN_CONFIGURED_PLAYERS} and ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS}.`);
     }
     this.#maxPlayers = maxPlayers;
   }

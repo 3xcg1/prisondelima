@@ -487,17 +487,17 @@ test("only the host can update match settings while waiting", () => {
   assert.throws(() => updateRoomMatchSettingsForSocket({ registry, socketId: "host-socket", rounds: 50, turnTimerSeconds: 90 }), { code: "ROOM_NOT_EDITABLE" });
 });
 
-test("match start requires three connected ready members and follows legal countdown transitions", () => {
+test("match start requires two connected ready members and follows legal countdown transitions", () => {
   const registry = new RoomRegistry();
   const room = createRoomForSocket({ registry, socketId: "host-socket", displayName: "Host", createId: () => "host-id", randomInteger: () => 0 });
+  room.players[0].ready = true;
   assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
   registry.addPlayer(room.code, { playerId: "guest-id", displayName: "Guest", socketId: "guest-socket", ready: false, joinOrder: 1 });
-  registry.addPlayer(room.code, { playerId: "third-id", displayName: "Third", socketId: "third-socket", ready: false, joinOrder: 2 });
   assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
   room.players.forEach((player) => { player.ready = true; });
-  room.players[2].socketId = null;
+  room.players[1].socketId = null;
   assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
-  room.players[2].socketId = "third-socket";
+  room.players[1].socketId = "guest-socket";
   assert.equal(requestRoomStartForSocket({ registry, socketId: "host-socket" }), room);
   assert.equal(room.state, "countdown");
   assert.throws(() => requestRoomStartForSocket({ registry, socketId: "host-socket" }), { code: "ROOM_NOT_READY" });
@@ -669,25 +669,17 @@ test("room start gates readiness and broadcasts the same countdown and match-sta
   const rosterUpdates = [hostClient, guestClient].map(({ socket }) => waitForEvent(socket, "room:updated"));
   thirdClient.socket.emit("room:join", { roomCode: createdRoom.code, displayName: "Third" });
   await Promise.all([thirdJoined, ...rosterUpdates]);
-  const hostReadyUpdate = waitForEvent(hostClient.socket, "room:updated");
-  const guestHostReadyUpdate = waitForEvent(guestClient.socket, "room:updated");
-  hostClient.socket.emit("room:ready:update", { ready: true });
-  await Promise.all([hostReadyUpdate, guestHostReadyUpdate]);
-  const notAllReady = waitForEvent(hostClient.socket, "app:error");
-  hostClient.socket.emit("room:start", {});
-  assert.equal((await notAllReady)[0].error.code, "ROOM_NOT_READY");
-
-  const guestReadyUpdate = waitForEvent(hostClient.socket, "room:updated");
-  const hostGuestReadyUpdate = waitForEvent(guestClient.socket, "room:updated");
-  guestClient.socket.emit("room:ready:update", { ready: true });
-  await Promise.all([guestReadyUpdate, hostGuestReadyUpdate]);
-
-  const twoReadyDenied = waitForEvent(hostClient.socket, "app:error");
-  hostClient.socket.emit("room:start", {});
-  assert.equal((await twoReadyDenied)[0].error.code, "ROOM_NOT_READY");
-  const thirdReadyUpdates = [hostClient, guestClient, thirdClient].map(({ socket }) => waitForEvent(socket, "room:updated"));
-  thirdClient.socket.emit("room:ready:update", { ready: true });
-  await Promise.all(thirdReadyUpdates);
+  // Wait for each snapshot on every socket before listening for countdown.
+  for (const client of [hostClient, guestClient]) {
+    const updates = [hostClient, guestClient, thirdClient].map(({ socket }) => waitForEvent(socket, "room:updated"));
+    client.socket.emit("room:ready:update", { ready: true });
+    await Promise.all(updates);
+    if (client === hostClient) {
+      const oneReadyDenied = waitForEvent(hostClient.socket, "app:error");
+      hostClient.socket.emit("room:start", {});
+      assert.equal((await oneReadyDenied)[0].error.code, "ROOM_NOT_READY");
+    }
+  }
 
   const received = { host: [], guest: [], third: [] };
   const record = (key) => ({ room, secondsRemaining }) => received[key].push({ state: room.state, secondsRemaining });

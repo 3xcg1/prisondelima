@@ -1,5 +1,9 @@
 # M3 verification record
 
+## Two-player start correction — 2026-12-30
+
+Local verification passed 104/104 Node tests and 23/23 Chromium tests. One ready host was denied. Two browser contexts completed a 0–5 round. Three and twenty Socket.IO clients saw their complete rosters with exactly two ready. The browser suite also exercised countdown cancellation and a 20-connection rematch reset. Online verification remains open. Earlier records reflect the former three-player minimum.
+
 ## 2026-12-28 Render preflight
 
 Started clean at `77a273d` matching the local origin/main tracking reference. One read-only reviewer checked Render limits and finished. Updated server/config.js, test/milestone3-staging.test.js, the environment example, staging and recovery docs, project records and the repository skill `$prepare-render-staging`. No account operations, deployment or push.

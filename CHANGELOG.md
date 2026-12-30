@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3 multiplayer start — 2026-12-30
+
+- Allow the host to start with two connected, ready members. Larger matches still include the entire roster. The room capacity setting remains 3–32 with a default of 20.
+
 ## M3 Render preparation — 2026-12-28
 
 - Validate the assigned HTTPS origin on Render when no override is configured. Added production configuration tests, corrected first-deploy instructions and added the repository skill `$prepare-render-staging`.

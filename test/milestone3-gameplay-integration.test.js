@@ -84,15 +84,17 @@ async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null) {
   const settings = event(players[0].socket, "room:settings:updated");
   players[0].socket.emit("room:settings:update", { rounds, turnTimerSeconds });
   await settings;
-  // Preserve the M2 minimum-ready gate while proving every room member participates.
-  for (const player of players.slice(0, 3)) {
+  // Start with exactly two ready members even in larger rooms.
+  for (const player of players.slice(0, 2)) {
     const updated = event(player.socket, "room:updated", ({ room }) => room.players.find((member) => member.playerId === player.playerId)?.ready);
     player.socket.emit("room:ready:update", { ready: true });
     await updated;
   }
   const starting = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "choosing"));
   players[0].socket.emit("room:start", {});
-  await Promise.all(starting);
+  for (const { match } of await Promise.all(starting)) {
+    assert.equal(match.players.length, count);
+  }
   return { players, code: initial.room.code };
 }
 

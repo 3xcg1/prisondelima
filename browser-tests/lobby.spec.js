@@ -225,14 +225,14 @@ test("real 30-second expiry removes a player; stale browser session can join aga
   await cleanup(players);
 });
 
-test("four-player lobby enforces three ready players, cancels on leave, then starts synchronously", async ({ browser }) => {
+test("four-player lobby enforces two ready players, cancels on leave, then starts synchronously", async ({ browser }) => {
   const { players, code, host } = await roomWithPlayers(browser, 4);
-  for (const { page } of players.slice(0, 2)) {
+  for (const { page } of players.slice(0, 1)) {
     await page.locator("#room-ready-toggle").click();
     await expect(page.locator("#room-ready-toggle")).toHaveText("Mark not ready");
   }
   await expect(host.locator("#room-start")).toBeDisabled();
-  await players[2].page.locator("#room-ready-toggle").click();
+  await players[1].page.locator("#room-ready-toggle").click();
   await expect(host.locator("#room-start")).toBeEnabled();
   await host.locator("#room-start").click();
   for (const { page } of players) await expect(page.locator("#match-status")).toContainText("Match starting in");

@@ -1,4 +1,5 @@
 import { ValidationError } from "./errors.js";
+import { ROOM_LIMITS } from "./room-model.js";
 
 const CHOICES = new Set(["cooperate", "defect"]);
 const TERMINAL_PHASES = new Set(["finished", "aborted"]);
@@ -31,8 +32,8 @@ function requirePhase(match, phase) {
 export function createMatch({ matchId, players, settings, now = Date.now() }) {
   requireTime(now);
   if (typeof matchId !== "string" || !matchId || !Array.isArray(players) ||
-      players.length < 3 || players.length > 32) {
-    throw new ValidationError("A match requires 3 through 32 players and a match ID.", "INVALID_MATCH");
+      players.length < ROOM_LIMITS.MIN_PLAYERS_TO_START || players.length > ROOM_LIMITS.MAX_CONFIGURED_PLAYERS) {
+    throw new ValidationError(`A match requires ${ROOM_LIMITS.MIN_PLAYERS_TO_START} through ${ROOM_LIMITS.MAX_CONFIGURED_PLAYERS} players and a match ID.`, "INVALID_MATCH");
   }
   const playerIds = new Set();
   for (const player of players) {

@@ -5,7 +5,7 @@ import net from "node:net";
 
 async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null, names = ["Host", "Guest 1", "Guest 2"], hostOptions = {}) {
   const players = [];
-  for (let index = 0; index < 3; index += 1) {
+  for (let index = 0; index < names.length; index += 1) {
     const context = await browser.newContext(index === 0 ? hostOptions : {});
     const page = await context.newPage();
     const errors = [];
@@ -368,6 +368,23 @@ test("mobile Chromium keeps long winner names, controls and round history usable
     await checkWidth();
     await host.locator("#game-return").tap();
     await expect(host.locator("#game-panel")).toBeHidden();
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("two ready players start and score one pair", async ({ browser }) => {
+  const players = await openMatch(browser, "1", undefined, null, ["Host", "Guest"]);
+  try {
+    await players[0].page.locator("#game-cooperate").click();
+    await players[1].page.locator("#game-defect").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-summary")).toBeVisible();
+      const rows = page.locator("#game-standings tbody tr");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.filter({ hasText: "Guest" })).toContainText("5");
+      await expect(rows.filter({ hasText: "Host" })).toContainText("0");
+    }
   } finally {
     await closePlayers(players);
   }

@@ -4,7 +4,7 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-M1/M2 are protected by local checkpoint `dda3669`. M3 implements the approved Option C core with 3–20 active players in one shared match. Every participant locks one hidden choice per round and plays every other participant. The server owns all pairwise scores, shared reveals, history, standings, deadlines and recovery.
+M1/M2 are protected by local checkpoint `dda3669`. M3 implements the approved Option C core with 2–20 active players in one shared match. Every participant locks one hidden choice per round and plays every other participant. The server owns all pairwise scores, shared reveals, history, standings, deadlines and recovery.
 
 Gameplay is available in the lobby page after the existing countdown. Temporary network loss can restore the same player, round and locked move within 30 seconds. Server restart or redeployment ends affected sessions and permits fresh room creation. Match state is process-local.
 
@@ -64,7 +64,7 @@ Invalid values fail configuration validation safely during startup.
 - `test/application-integration.test.js` covers static serving, the Socket.IO handshake, and multi-client room creation/joining/leaving, host authorization, readiness, settings, countdown, reconnect, and invalid-event cases. `test/milestone2-room-model.test.js` covers room limits, ownership, public serialization, host promotion, lifecycle, membership removal, and cleanup. `test/milestone2-ui.test.js` covers optional connection-status rendering.
 - `docs/` contains the architecture, verification evidence, Git workflow, and legacy-prototype classification.
 
-The room/transport Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:resume`, `room:resumed`, `room:resume:confirm`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, `room:countdown`, `room:countdown:cancelled`, `room:started`, and safe `app:error` responses. Explicit host leave promotes the earliest-joined remaining player; unexpected host disconnect promotes the earliest-joined connected player. The host can configure rounds, turn timers, and public/private visibility; confirmed settings are broadcast to all room members. Only the host can start a room with at least three connected, ready players; the server broadcasts the 3–2–1 countdown and start transition. Waiting-room recovery uses a rotating private player token and a 30-second grace period. Gameplay events and personalized snapshots are specified in the [M3 gameplay contract](docs/m3-gameplay-contract.md). The [M1/M2 architecture record](docs/milestone-1-architecture.md) preserves earlier module and event ownership.
+The room/transport Socket.IO contract includes `connection:ready`, `connection:ack`, `connection:acknowledged`, `room:create`, `room:created`, `room:join`, `room:joined`, `room:resume`, `room:resumed`, `room:resume:confirm`, `room:leave`, `room:left`, `room:ready:update`, `room:updated`, `room:closed`, `room:settings:update`, `room:settings:updated`, `room:start`, `room:countdown`, `room:countdown:cancelled`, `room:started`, and safe `app:error` responses. Explicit host leave promotes the earliest-joined remaining player; unexpected host disconnect promotes the earliest-joined connected player. The host can configure rounds, turn timers, and public/private visibility; confirmed settings are broadcast to all room members. Only the host can start a room with at least two connected, ready players; the server broadcasts the 3–2–1 countdown and start transition. Waiting-room recovery uses a rotating private player token and a 30-second grace period. Gameplay events and personalized snapshots are specified in the [M3 gameplay contract](docs/m3-gameplay-contract.md). The [M1/M2 architecture record](docs/milestone-1-architecture.md) preserves earlier module and event ownership.
 
 ## Verification
 
@@ -85,7 +85,7 @@ The suite starts a temporary local server and verifies:
 - Validated room lookup/join, duplicate-name rejection, 20-player capacity, and 21st-player rejection.
 - Host visibility update succeeds; non-host setting changes and start attempts return `FORBIDDEN`.
 - Explicit guest/host leave updates the remaining roster, clears leaver membership and recovery eligibility, and validates host migration.
-- Independent ready/unready state, minimum-three start gating, and synchronized authoritative snapshots are covered across multiple room members.
+- Independent ready/unready state, minimum-two start gating, and synchronized authoritative snapshots are covered across multiple room members.
 - Home-to-lobby navigation, create/join form validation, and static lobby delivery.
 - Server-authoritative room creation/joining and host/guest success acknowledgements; invalid names/codes, unavailable rooms, and duplicate/full-room errors are rejected by the backend.
 - Every current room member receives the updated public roster when a player joins; remaining members receive the roster on explicit leave. The waiting-room view displays host, ready, and connected flags and membership-change announcements.

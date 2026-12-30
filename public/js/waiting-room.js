@@ -1,3 +1,5 @@
+const MIN_PLAYERS_TO_START = 2;
+
 /** Render server-owned room snapshots in the lobby without mutating room state. */
 export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomChange = () => {} } = {}) {
   const waitingRoom = document.querySelector("#waiting-room");
@@ -98,7 +100,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
 
   const updateStartButton = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
-    const canStart = currentRoom?.state === "waiting" && currentRoom.players.filter((player) => player.connected && player.ready).length >= 3;
+    const canStart = currentRoom?.state === "waiting" && currentRoom.players.filter((player) => player.connected && player.ready).length >= MIN_PLAYERS_TO_START;
     startButton.hidden = !ownPlayer?.isHost;
     startButton.disabled = !socket.connected || recovering || !canStart || hasPendingAction();
     startButton.textContent = pendingStart ? "Starting…" : "Start match";
@@ -107,9 +109,9 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   const updateMatchStatus = (room) => {
     if (room.state === "countdown") matchStatus.textContent = "Match countdown in progress…";
     else if (room.state === "in_match") matchStatus.textContent = "Match in progress. All room members participate below.";
-    else if (room.players.length < 3) matchStatus.textContent = `Waiting for at least 3 players (${room.players.length} joined).`;
-    else if (room.players.filter((player) => player.ready && player.connected).length < 3) matchStatus.textContent = "At least 3 connected players must be ready to start.";
-    else matchStatus.textContent = "At least 3 players are ready. The host can start the match.";
+    else if (room.players.length < MIN_PLAYERS_TO_START) matchStatus.textContent = `Waiting for at least ${MIN_PLAYERS_TO_START} players (${room.players.length} joined).`;
+    else if (room.players.filter((player) => player.ready && player.connected).length < MIN_PLAYERS_TO_START) matchStatus.textContent = `At least ${MIN_PLAYERS_TO_START} connected players must be ready to start.`;
+    else matchStatus.textContent = `At least ${MIN_PLAYERS_TO_START} players are ready. The host can start the match.`;
   };
 
   const renderRoom = (room, notice) => {

@@ -215,7 +215,7 @@ export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, t
   return room;
 }
 
-/** Start only when the host requests it and at least three connected players are ready. */
+/** Start only when the host requests it and at least two connected players are ready. */
 export function requestRoomStartForSocket({ registry, socketId }) {
   const room = requireRoomHost(registry, socketId);
   const eligiblePlayers = room.players.filter((player) => player.ready && typeof player.socketId === "string");
