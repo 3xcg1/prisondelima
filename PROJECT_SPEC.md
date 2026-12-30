@@ -200,7 +200,7 @@ This section governs future gameplay and navigation. The original flow, page lay
 
 ### Approved gameplay target
 
-Keep one shared room and one roster across all rounds. Only the host starts from waiting with at least two connected ready players. The host chooses the number of rounds and selects individual pairwise, collective group or hybrid scoring. Preserve the existing payoff matrix for fully submitted individual play. Collective voting does not establish collective payoffs or hybrid weights.
+Keep one shared room and one roster across all rounds. Only the host starts from waiting with at least two connected ready players. The host chooses the number of rounds and selects individual pairwise, collective group or hybrid scoring. Preserve the existing payoff matrix for fully submitted individual play. Each member receives the full team payoff from the [collective matrix](docs/gameplay-rules.md#collective-group). Hybrid scoring weights available individual and team points 50/50, using a sole available component at full value.
 
 Design for 2–8 social players and 20–40 team-building participants, including intermediate sizes. Company team-building does not require competing teams. D01 governs grouping within the shared room. A configurable maximum of 60 is subject to performance testing. Current configuration remains 3–32 with a default maximum of 20.
 

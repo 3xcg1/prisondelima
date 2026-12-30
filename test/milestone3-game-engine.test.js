@@ -480,3 +480,83 @@ test("match creation never substitutes pairwise awards for another requested mod
     assert.throws(() => matchWith(3, { scoringMode }), { code: "INVALID_MATCH_SETTING" });
   }
 });
+
+function teamRound(scoringMode, moves) {
+  const match = matchWith(4, { scoringMode, teams: [["p0", "p1"], ["p2", "p3"]], turnTimerSeconds: 30 });
+  moves.forEach((choice, i) => {
+    if (choice) submitChoice(match, "p" + i, { round: 1, choice }, 1001);
+  });
+  expireTurn(match, match.deadline);
+  return match;
+}
+
+test("each member gets the entire matrix payout including abstainers and minority voters", () => {
+  const C = "cooperate", D = "defect";
+  for (const [moves, expected] of [
+    [[C, C, C, C], [3, 3, 3, 3]],
+    [[C, null, D, D], [0, 0, 5, 5]],
+    [[D, C, C, null], [5, 5, 0, 0]],
+    [[C, D, D, null], [1, 1, 1, 1]],
+    [[C, D, null, null], [null, null, null, null]],
+  ]) {
+    const match = teamRound("collective", moves);
+    assert.deepEqual(Object.values(match.history[0].points), expected);
+    assert.deepEqual(match.players.map(p => p.score), expected.map(n => n ?? 0));
+  }
+});
+
+test("hybrid preserves half points, real zeros, full available components and absent scores", () => {
+  const C = "cooperate", D = "defect";
+  for (const [moves, expected] of [
+    [[D, C, C, C], [10, 5.5, 3, 3]],
+    [[D, null, C, null], [5, 5, 0, 0]],
+    [[C, D, null, null], [0, 5, null, null]],
+    [[C, null, null, null], [null, null, null, null]],
+  ]) {
+    const match = teamRound("hybrid", moves);
+    assert.deepEqual(Object.values(match.history[0].points), expected);
+    assert.deepEqual(match.players.map(p => p.score), expected.map(n => n ?? 0));
+  }
+});
+
+test("No Decision preserves prior team scores and ranks in both modes", () => {
+  for (const mode of ["collective", "hybrid"]) {
+    const match = teamRound(mode, ["defect", "cooperate", "cooperate", "cooperate"]);
+    const before = structuredClone(match.players);
+    for (const p of match.players) acknowledgeRound(match, p.playerId, { round: 1 }, 32000);
+    expireTurn(match, match.deadline);
+    assert.equal(match.history[1].outcome, "no_decision");
+    assert.deepEqual(Object.values(match.history[1].points), [0, 0, 0, 0]);
+    assert.deepEqual(match.players, before);
+  }
+});
+
+test("team awards accumulate once across rounds at 2, 3 and 20 players and survive history recovery", () => {
+  for (const count of [2, 3, 20]) {
+    const ids = Array.from({ length: count }, (_, i) => "p" + i);
+    for (const scoringMode of ["collective", "hybrid"]) {
+      const match = matchWith(count, { scoringMode, rounds: 2, teams: [ids.slice(0, 1), ids.slice(1)] });
+      for (const round of [1, 2]) {
+        for (const id of ids) {
+          submitChoice(match, id, { round, choice: id === "p0" ? "defect" : "cooperate" });
+        }
+        const open = serializeMatch(match, "p1");
+        assert.equal(open.history.length, round - 1);
+        assert.equal(open.teamResults, undefined);
+        closeRound(match, { round });
+        if (round === 1) for (const id of ids) acknowledgeRound(match, id, { round });
+      }
+      const final = serializeMatch(match, "p1");
+      assert.equal(final.phase, "finished");
+      const expected = scoringMode === "collective" ? [10, 0] : [5 * count, 3 * (count - 2)];
+      for (const { playerId, score } of final.players) {
+        assert.equal(score, expected[playerId === "p0" ? 0 : 1]);
+        assert.equal(final.history[1].totals[playerId], score);
+      }
+      assert.deepEqual(final.history[1].teamResults.map(team => team.payoff), [5, 0]);
+      assert.equal(final.history[1].individual.p0, 5 * (count - 1));
+      final.history[1].teamResults[0].votes.defect = 0;
+      assert.equal(match.history[1].teamResults[0].votes.defect, 1);
+    }
+  }
+});

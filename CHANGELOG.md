@@ -2,9 +2,15 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Collective and hybrid scoring
+
+- Add explicit two-team selection to the existing host form. Validate the full roster at save and start. Individual pairwise remains the default.
+- Resolve final votes per team, award the full matrix value to each member and support exact half-point hybrid awards with single-component fallback.
+- Include team outcomes and individual components in closed history and reconnect snapshots. Verify numerical results, abstentions, No Decision and shared standings.
+
 ## M3.5 — Server scoring settings and regression checks
 
-- Include the active scoring mode in room, match and reconnect snapshots. Preserve legacy requests and reject unsupported modes atomically. Pairwise remains the only playable scorer.
+- Include the active scoring mode in room, match and reconnect snapshots. Preserve legacy requests and reject unsupported modes atomically. At this stage only pairwise was playable.
 - Exercise host permissions, settings during play and private data exclusion in gameplay logs.
 
 ## M3.5 — Rematch regression

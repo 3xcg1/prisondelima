@@ -258,7 +258,7 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
           : updateRoomMatchSettingsForSocket({ registry: roomRegistry, socketId: socket.id, ...settings });
         logger.info("room.settings_updated", {
           ...roomMetrics(room, roomRegistry),
-          settings,
+          settings: { ...settings, teams: undefined },
         });
         const publicRoom = serializePublicRoom(room);
         io.to(room.code).emit("room:updated", { room: publicRoom });

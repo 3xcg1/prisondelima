@@ -1,5 +1,5 @@
 import { ValidationError } from "./errors.js";
-import { DEFAULT_SCORING_MODE, ROOM_LIMITS } from "./room-model.js";
+import { validScoringRoster, DEFAULT_SCORING_MODE, ROOM_LIMITS } from "./room-model.js";
 
 const CHOICES = new Set(["cooperate", "defect"]);
 const TERMINAL_PHASES = new Set(["finished", "aborted"]);
@@ -44,7 +44,7 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
     playerIds.add(player.playerId);
   }
   const scoringMode = settings?.scoringMode === undefined ? DEFAULT_SCORING_MODE : settings.scoringMode;
-  if (scoringMode !== DEFAULT_SCORING_MODE || !settings || !(settings.rounds === null ||
+  if (!settings || !validScoringRoster(players, scoringMode, settings.teams) || !(settings.rounds === null ||
       (Number.isInteger(settings.rounds) && settings.rounds >= 1 && settings.rounds <= 1000)) ||
       ![null, 30, 60, 90].includes(settings.turnTimerSeconds)) {
     throw new ValidationError("Invalid match settings.", "INVALID_MATCH_SETTING");
@@ -54,7 +54,8 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
     round: 1,
     phase: "choosing",
     revision: 1,
-    settings: { scoringMode, rounds: settings.rounds, turnTimerSeconds: settings.turnTimerSeconds },
+    settings: { scoringMode, rounds: settings.rounds, turnTimerSeconds: settings.turnTimerSeconds,
+      ...(settings.teams ? { teams: settings.teams.map(team => [...team]) } : {}) },
     players: players.map(({ playerId, displayName }) => ({
       playerId, displayName, score: 0, roundsWon: 0, roundsTied: 0, roundsLost: 0,
       cooperateCount: 0, defectCount: 0, cooperationStreak: 0, defectionStreak: 0,
@@ -101,20 +102,45 @@ function pairwisePoints(players, choices, { cooperate, defect }) {
   }));
 }
 
+function teamPayoff(move, opponent) {
+  if (!move || !opponent) return null;
+  if (move === "cooperate") return opponent === "cooperate" ? 3 : 0;
+  return opponent === "cooperate" ? 5 : 1;
+}
+
+function teamAwards(match, individual, empty) {
+  const { teams, scoringMode } = match.settings;
+  const results = teams.map(ids => tallyVotes(ids.map(playerId => ({ playerId })), match.choices));
+  const points = new Map();
+  for (const [index, ids] of teams.entries()) {
+    const group = teamPayoff(results[index].move, results[1 - index].move);
+    results[index].payoff = group;
+    for (const id of ids) {
+      const personal = individual[id];
+      let award = group;
+      if (scoringMode === "hybrid") {
+        award = personal === null || group === null ? personal ?? group : (personal + group) / 2;
+      }
+      points.set(id, empty ? 0 : award);
+    }
+  }
+  return { points: Object.fromEntries(points), teamResults: results, individual };
+}
+
 function resolveRound(match) {
   const { votes, move } = tallyVotes(match.players, match.choices);
   const outcome = move ?? "no_decision";
-  const points = pairwisePoints(match.players, match.choices, votes);
+  const individual = pairwisePoints(match.players, match.choices, votes);
+  const awards = match.settings.teams ? teamAwards(match, individual, !move) : { points: individual };
+  const { points } = awards;
   const scores = Object.values(points).filter(Number.isFinite);
   const highestScore = Math.max(...scores);
   const leaderCount = scores.filter(score => score === highestScore).length;
   const timedOutPlayerIds = [];
   for (const player of match.players) {
     const choice = match.choices.get(player.playerId);
-    if (!choice) {
-      timedOutPlayerIds.push(player.playerId);
-      continue;
-    }
+    if (!choice) timedOutPlayerIds.push(player.playerId);
+    if (!move) continue;
     const award = points[player.playerId];
     if (award !== null) {
       player.score += award;
@@ -122,6 +148,7 @@ function resolveRound(match) {
       else if (leaderCount === 1) player.roundsWon += 1;
       else player.roundsTied += 1;
     }
+    if (!choice) continue;
     if (choice === "cooperate") {
       player.cooperateCount += 1;
       player.cooperationStreak += 1;
@@ -140,7 +167,7 @@ function resolveRound(match) {
     votes,
     choices: Object.fromEntries(match.choices),
     timedOutPlayerIds,
-    points,
+    ...awards,
     totals: Object.fromEntries(match.players.map(({ playerId, score }) => [playerId, score])),
   });
   match.deadline = null;
@@ -268,7 +295,7 @@ function projectMatch(match, playerId, { historyOffset = 0 } = {}, ranks) {
     round: match.round,
     phase: match.phase,
     revision: match.revision,
-    settings: { ...match.settings },
+    settings: structuredClone(match.settings),
     deadline: match.deadline,
     players: match.players.map((player, index) => ({
       playerId: player.playerId,
@@ -296,6 +323,10 @@ function projectMatch(match, playerId, { historyOffset = 0 } = {}, ranks) {
       votes: { ...entry.votes },
       choices: { ...entry.choices },
       timedOutPlayerIds: [...entry.timedOutPlayerIds],
+      ...(entry.teamResults ? {
+        individual: { ...entry.individual },
+        teamResults: structuredClone(entry.teamResults),
+      } : {}),
       points: { ...entry.points },
       totals: { ...entry.totals },
     })),

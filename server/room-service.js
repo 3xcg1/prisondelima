@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
-import { DEFAULT_SCORING_MODE, ROOM_LIMITS, ROOM_STATE, createRoomRecord, promoteRoomHost, transitionRoomState } from "./room-model.js";
+import { validScoringRoster, ROOM_LIMITS, ROOM_STATE, createRoomRecord, promoteRoomHost, transitionRoomState } from "./room-model.js";
 
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -204,15 +204,19 @@ export function updateRoomVisibilityForSocket({ registry, socketId, visibility }
   return room;
 }
 
-export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds, visibility, scoringMode }) {
+export function updateRoomMatchSettingsForSocket({ registry, socketId, rounds, turnTimerSeconds, visibility, scoringMode, teams }) {
   const room = requireRoomHost(registry, socketId);
   if (room.state !== ROOM_STATE.WAITING) {
     throw new ValidationError("Room settings can only be changed while waiting.", "ROOM_NOT_EDITABLE");
   }
-  if (scoringMode !== undefined && scoringMode !== DEFAULT_SCORING_MODE) {
-    throw new ValidationError("This scoring mode is unavailable.", "SCORING_MODE_UNAVAILABLE");
+  if (scoringMode !== undefined) {
+    if (!validScoringRoster(room.players, scoringMode, teams)) {
+      throw new ValidationError("Check scoring mode and team membership.", "INVALID_ROOM_SETTING");
+    }
+    room.settings.scoringMode = scoringMode;
+    if (teams) room.settings.teams = teams.map(team => [...team]);
+    else delete room.settings.teams;
   }
-  if (scoringMode !== undefined) room.settings.scoringMode = scoringMode;
   room.settings.rounds = rounds;
   room.settings.turnTimerSeconds = turnTimerSeconds;
   if (visibility !== undefined) room.settings.visibility = visibility;
@@ -225,6 +229,9 @@ export function requestRoomStartForSocket({ registry, socketId }) {
   const eligiblePlayers = room.players.filter((player) => player.ready && typeof player.socketId === "string");
   if (room.state !== ROOM_STATE.WAITING || eligiblePlayers.length < ROOM_LIMITS.MIN_PLAYERS_TO_START) {
     throw new ValidationError(`At least ${ROOM_LIMITS.MIN_PLAYERS_TO_START} connected players must be ready before the match can start.`, "ROOM_NOT_READY");
+  }
+  if (!validScoringRoster(room.players, room.settings.scoringMode, room.settings.teams)) {
+    throw new ValidationError("Update teams for the current roster.", "INVALID_ROOM_SETTING");
   }
   transitionRoomState(room, ROOM_STATE.COUNTDOWN);
   return room;

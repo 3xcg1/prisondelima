@@ -95,6 +95,9 @@ export function bindGame(socket) {
         result.textContent = "These are standings from completed rounds of an interrupted match. The host can return everyone to the waiting room.";
       } else if (match.history.every(round => round.outcome === "no_decision")) {
         result.textContent = "No Decision. Nobody submitted a choice in this match.";
+      } else if (match.settings.teams && !match.history.some(round =>
+        round.outcome !== "no_decision" && Object.values(round.points).some(Number.isFinite))) {
+        result.textContent = "No scores available for this match.";
       } else if (!match.history.some(round => round.votes.cooperate + round.votes.defect >= 2)) {
         result.textContent = "No pairwise scores. Fewer than two players submitted in each round.";
       } else {

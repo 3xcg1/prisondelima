@@ -71,7 +71,7 @@ async function connect(t) {
   return player;
 }
 
-async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null) {
+async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null, scoringMode = "pairwise") {
   const players = [];
   for (let index = 0; index < count; index += 1) players.push(await connect(t));
   const created = event(players[0].socket, "room:created");
@@ -85,7 +85,9 @@ async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null) {
     Object.assign(players[index], { playerId: identity.playerId, reconnectToken: identity.reconnectToken });
   }
   const settings = event(players[0].socket, "room:settings:updated");
-  players[0].socket.emit("room:settings:update", { rounds, turnTimerSeconds });
+  const ids = players.map(p => p.playerId);
+  const teams = scoringMode === "pairwise" ? {} : { teams: [ids.slice(0, 2), ids.slice(2)] };
+  players[0].socket.emit("room:settings:update", { rounds, turnTimerSeconds, scoringMode, ...teams });
   await settings;
   // Start with exactly two ready members even in larger rooms.
   for (const player of players.slice(0, 2)) {
@@ -97,7 +99,7 @@ async function matchRoom(t, count, rounds = 1, turnTimerSeconds = null) {
   players[0].socket.emit("room:start", {});
   for (const { match } of await Promise.all(starting)) {
     assert.equal(match.players.length, count);
-    assert.equal(match.settings.scoringMode, "pairwise");
+    assert.equal(match.settings.scoringMode, scoringMode);
   }
   return { players, code: initial.room.code };
 }
@@ -447,3 +449,27 @@ test("a host disconnect does not suspend the round or grant guests closure", asy
   restored.socket.emit("room:resume", { reconnectToken: host.reconnectToken });
   assert.deepEqual((await snapshot).match.history, final.match.history);
 });
+
+for (const [mode, expected] of [["collective", [5, 5, 0]], ["hybrid", [4, 7.5, 1.5]]]) {
+  test(mode + " awards agree across clients and recovered history", async t => {
+    const { players } = await matchRoom(t, 3, 1, null, mode);
+    const results = players.map(p => event(p.socket, "match:state", ({ match }) => match.phase === "finished"));
+    players.forEach((p, i) => choose(p, i === 1 ? "defect" : "cooperate"));
+    await closeWhenReady(players[0]);
+    const views = await Promise.all(results);
+    for (const { match } of views) {
+      assert.deepEqual(match.players.map(p => p.score), expected);
+      assert.deepEqual(match.history, views[0].match.history);
+      assert.deepEqual(match.history[0].teamResults.map(r => r.payoff), [5, 0]);
+    }
+    const disconnected = event(players[0].socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
+    players[2].socket.close();
+    await disconnected;
+    const fresh = await connect(t);
+    const restored = event(fresh.socket, "match:state");
+    fresh.socket.emit("room:resume", { reconnectToken: players[2].reconnectToken });
+    const { match } = await restored;
+    assert.deepEqual(match.settings, views[0].match.settings);
+    assert.deepEqual(match.history, views[0].match.history);
+  });
+}

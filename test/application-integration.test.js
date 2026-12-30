@@ -486,7 +486,7 @@ test("only the host can update match settings while waiting", () => {
   for (const scoringMode of ["collective", "hybrid"]) {
     assert.throws(() => updateRoomMatchSettingsForSocket({
       registry, socketId: "host-socket", rounds: 50, turnTimerSeconds: 90, visibility: "public", scoringMode,
-    }), { code: "SCORING_MODE_UNAVAILABLE" });
+    }), { code: "INVALID_ROOM_SETTING" });
     assert.deepEqual(room.settings, before);
   }
   assert.equal(room.settings.rounds, 20);
@@ -1077,7 +1077,7 @@ test("combined visibility, rounds and timer updates are atomic, synchronized and
   const [host, guest] = clients;
   const settings = { rounds: 37, turnTimerSeconds: 60, visibility: "public", scoringMode: "pairwise" };
   for (const scoringMode of ["collective", "hybrid"]) {
-    for (const [client, code] of [[guest, "FORBIDDEN"], [host, "SCORING_MODE_UNAVAILABLE"]]) {
+    for (const [client, code] of [[guest, "FORBIDDEN"], [host, "INVALID_ROOM_SETTING"]]) {
       const denied = waitForEvent(client.socket, "app:error");
       client.socket.emit("room:settings:update", { ...settings, scoringMode });
       assert.equal((await denied)[0].error.code, code);
@@ -1103,4 +1103,23 @@ test("combined visibility, rounds and timer updates are atomic, synchronized and
   const unchanged = waitForEvent(host.socket, "room:settings:updated");
   host.socket.emit("room:settings:update", { visibility: "public" });
   assert.deepEqual((await unchanged)[0].room.settings, settings);
+});
+
+test("team settings require an exact roster at save and at start", () => {
+  const registry = new RoomRegistry();
+  const room = createRoomForSocket({ registry, socketId: "host", displayName: "Host", createId: () => "h", randomInteger: () => 0 });
+  room.players[0].ready = true;
+  registry.addPlayer(room.code, { playerId: "g", displayName: "Guest", socketId: "guest", ready: true, joinOrder: 1 });
+  const request = { registry, socketId: "host", rounds: 3, turnTimerSeconds: 30, scoringMode: "hybrid" };
+  for (const teams of [null, [], [["h"], []], [["g"], ["g"]], [["h"], ["unknown"]], [["h", "g"]]]) {
+    assert.throws(() => updateRoomMatchSettingsForSocket({ ...request, teams }), { code: "INVALID_ROOM_SETTING" });
+    assert.equal(room.settings.scoringMode, "pairwise");
+  }
+  updateRoomMatchSettingsForSocket({ ...request, teams: [["h"], ["g"]] });
+  registry.addPlayer(room.code, { playerId: "new", displayName: "New", socketId: "new", ready: true, joinOrder: 2 });
+  assert.throws(() => requestRoomStartForSocket(request), { code: "INVALID_ROOM_SETTING" });
+  assert.equal(room.state, "waiting");
+  updateRoomMatchSettingsForSocket({ ...request, scoringMode: "pairwise" });
+  assert.equal(room.settings.teams, undefined);
+  assert.equal(requestRoomStartForSocket(request).state, "countdown");
 });

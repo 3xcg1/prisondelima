@@ -22,6 +22,30 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   const settingsButton = waitingRoom.querySelector("#save-match-settings");
   const visibilitySummary = waitingRoom.querySelector("#room-visibility");
   const visibilityChoice = waitingRoom.querySelector("#visibility-choice");
+  const scoringChoice = waitingRoom.querySelector("#scoring-choice");
+  const scoringSummary = waitingRoom.querySelector("#room-scoring");
+  const teamField = waitingRoom.querySelector("#scoring-teams");
+  const teamMembers = waitingRoom.querySelector("#team-members");
+  const firstTeam = new Set();
+
+  const renderTeams = () => {
+    teamField.hidden = scoringChoice.value === "pairwise";
+    teamMembers.replaceChildren();
+    if (teamField.hidden) return;
+    for (const { playerId, displayName } of currentRoom.players) {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = firstTeam.has(playerId);
+      box.addEventListener("change", () => {
+        settingsDirty = true;
+        if (box.checked) firstTeam.add(playerId);
+        else firstTeam.delete(playerId);
+      });
+      label.append(box, " " + displayName);
+      teamMembers.append(label);
+    }
+  };
   let settingsDirty = false;
   let recovering = false;
   let resumeRetryTimer = null;
@@ -76,6 +100,9 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   };
 
   const syncSettingsControls = (settings) => {
+    scoringChoice.value = settings.scoringMode ?? "pairwise";
+    firstTeam.clear();
+    for (const id of settings.teams?.[0] ?? []) firstTeam.add(id);
     visibilityChoice.value = settings.visibility;
     const rounds = settings.rounds;
     roundsChoice.value = rounds === null ? "unlimited" : [5, 10, 20, 50].includes(rounds) ? String(rounds) : "custom";
@@ -132,9 +159,11 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
     timerSummary.textContent = room.settings.turnTimerSeconds === null ? "No timer" : `${room.settings.turnTimerSeconds} seconds`;
     updateSettingsControlVisibility();
     visibilitySummary.textContent = room.settings.visibility === "public" ? "Public" : "Private";
+    scoringSummary.textContent = ({ pairwise: "Pairwise", collective: "Collective", hybrid: "Hybrid" })[room.settings.scoringMode ?? "pairwise"];
     if (!settingsDirty) syncSettingsControls(room.settings);
+    renderTeams();
     const settingsDisabled = !socket.connected || recovering || room.state !== "waiting" || hasPendingAction();
-    for (const control of [roundsChoice, customRounds, timerChoice, visibilityChoice, settingsButton]) {
+    for (const control of [roundsChoice, customRounds, timerChoice, visibilityChoice, scoringChoice, teamField, settingsButton]) {
       control.disabled = settingsDisabled;
     }
     leaveButton.disabled = !socket.connected || recovering || hasPendingAction();
@@ -150,6 +179,8 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
       const role = document.createElement("span");
       role.className = "room-roster__role";
       role.textContent = player.isHost ? "Host" : "Player";
+      const team = room.settings.teams?.findIndex(ids => ids.includes(player.playerId));
+      if (team !== undefined) role.textContent += team < 0 ? " · Unassigned" : " · Team " + (team + 1);
       identity.append(name, role);
 
       const state = document.createElement("p");
@@ -189,11 +220,12 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
     socket.emit("room:leave", {});
   });
 
-  for (const control of [roundsChoice, customRounds, timerChoice, visibilityChoice]) {
+  for (const control of [roundsChoice, customRounds, timerChoice, visibilityChoice, scoringChoice]) {
     control.addEventListener("input", () => { settingsDirty = true; });
     control.addEventListener("change", () => { settingsDirty = true; });
   }
 
+  scoringChoice.addEventListener("change", renderTeams);
   roundsChoice.addEventListener("change", () => {
     const showCustom = roundsChoice.value === "custom";
     customRounds.hidden = !showCustom;
@@ -210,9 +242,20 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
       return;
     }
     const turnTimerSeconds = timerChoice.value === "" ? null : Number(timerChoice.value);
+    const scoringMode = scoringChoice.value;
+    const settings = { rounds, turnTimerSeconds, visibility: visibilityChoice.value, scoringMode };
+    if (scoringMode !== "pairwise") {
+      const teams = [[], []];
+      for (const { playerId } of currentRoom.players) teams[firstTeam.has(playerId) ? 0 : 1].push(playerId);
+      if (teams.some(team => !team.length)) {
+        noticeElement.textContent = "Assign at least one player to each team.";
+        return;
+      }
+      settings.teams = teams;
+    }
     pendingSettings = true;
     renderRoom(currentRoom, "Saving match settings…");
-    socket.emit("room:settings:update", { rounds, turnTimerSeconds, visibility: visibilityChoice.value });
+    socket.emit("room:settings:update", settings);
   });
 
   socket.on("room:created", ({ room, playerId, reconnectToken: token }) => {
@@ -259,7 +302,9 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
 
     const changedReadyPlayer = room.players.find((player) =>
       currentRoom.players.some((previous) => previous.playerId === player.playerId && previous.ready !== player.ready));
-    const settingsChanged = currentRoom.settings.rounds !== room.settings.rounds ||
+    const settingsChanged = currentRoom.settings.scoringMode !== room.settings.scoringMode ||
+      JSON.stringify(currentRoom.settings.teams) !== JSON.stringify(room.settings.teams) ||
+      currentRoom.settings.rounds !== room.settings.rounds ||
       currentRoom.settings.turnTimerSeconds !== room.settings.turnTimerSeconds ||
       currentRoom.settings.visibility !== room.settings.visibility;
     if (pendingReady !== null) {

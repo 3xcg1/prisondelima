@@ -166,7 +166,7 @@ test("unrelated snapshots preserve all dirty host controls while previews remain
   assert.equal(f.el("#room-visibility").textContent, "Private");
   f.el("#match-settings-form").dispatch("submit");
   assert.deepEqual(f.emitted.at(-1), { event: "room:settings:update",
-    payload: { rounds: 37, turnTimerSeconds: 60, visibility: "public" } });
+    payload: { rounds: 37, turnTimerSeconds: 60, visibility: "public", scoringMode: "pairwise" } });
   snapshot.settings = { rounds: 37, turnTimerSeconds: 60, visibility: "public" };
   f.trigger("room:settings:updated", { room: snapshot });
   assert.equal(f.el("#room-visibility").textContent, "Public");

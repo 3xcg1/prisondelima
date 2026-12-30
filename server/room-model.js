@@ -14,7 +14,20 @@ export const ROOM_LIMITS = Object.freeze({
   MAX_ACTIVE_ROOMS: 1_000,
 });
 
-// A mode may be accepted only when the engine implements its awards.
+export const SCORING_MODES = Object.freeze(["pairwise", "collective", "hybrid"]);
+
+/** A team matchup must cover the current roster exactly once. */
+export function validScoringRoster(players, mode, teams) {
+  if (mode === "pairwise") return teams === undefined;
+  if (!SCORING_MODES.includes(mode) || !Array.isArray(teams) || teams.length !== 2) return false;
+  const remaining = new Set(players.map(player => player.playerId));
+  for (const team of teams) {
+    if (!Array.isArray(team) || !team.length || team.length > remaining.size) return false;
+    for (const id of team) if (!remaining.delete(id)) return false;
+  }
+  return remaining.size === 0;
+}
+
 export const DEFAULT_SCORING_MODE = "pairwise";
 
 export const MATCH_SETTING_LIMITS = Object.freeze({
@@ -77,7 +90,7 @@ export function serializePublicRoom(room) {
     code: room.code,
     state: room.state,
     hostPlayerId: room.hostPlayerId,
-    settings: { ...room.settings },
+    settings: structuredClone(room.settings),
     players: [...room.players]
       .sort((left, right) => left.joinOrder - right.joinOrder)
       .map((player) => ({
@@ -128,7 +141,7 @@ export function assertRoomRecord(room) {
     throw new TypeError("Room host must be a member of the room.");
   }
   if (!room.settings || typeof room.settings !== "object" ||
-      room.settings.scoringMode !== DEFAULT_SCORING_MODE ||
+      !SCORING_MODES.includes(room.settings.scoringMode) ||
       !(room.settings.rounds === null || (Number.isInteger(room.settings.rounds) &&
         room.settings.rounds >= MATCH_SETTING_LIMITS.MIN_CUSTOM_ROUNDS &&
         room.settings.rounds <= MATCH_SETTING_LIMITS.MAX_CUSTOM_ROUNDS)) ||

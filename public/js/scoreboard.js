@@ -54,6 +54,11 @@ export function renderRoundHistory(body, pairBody, match, roundNumber, playerId,
   const label = round.outcome === "no_decision" ? "No Decision" : formatMove(round.outcome);
   const tie = cooperate > 0 && cooperate === defect ? " (tied vote)" : "";
   result.textContent = `Vote: ${label}${tie} · Cooperate ${cooperate} · Defect ${defect} · Abstentions ${abstain}`;
+  if (round.teamResults) {
+    const results = round.teamResults.map(({ move, payoff }, i) =>
+      `Team ${i + 1}: ${move ? formatMove(move) : "No votes"} (${payoff ?? "—"})`);
+    result.textContent += " · " + match.settings.scoringMode + " · " + results.join(" · ");
+  }
   for (const player of match.players) {
     const opponentChoice = round.choices[player.playerId];
     const move = opponentChoice ? formatMove(opponentChoice) : "Abstained";

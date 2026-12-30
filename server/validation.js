@@ -1,6 +1,6 @@
 import { ValidationError } from "./errors.js";
 import { isValidRoomCode } from "./room-service.js";
-import { MATCH_SETTING_LIMITS } from "./room-model.js";
+import { MATCH_SETTING_LIMITS, SCORING_MODES } from "./room-model.js";
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -160,11 +160,13 @@ export function validateRoomSettingsUpdate(payload) {
   }
   const includesVisibility = Object.hasOwn(payload, "visibility");
   const includesScoring = Object.hasOwn(payload, "scoringMode");
+  const includesTeams = Object.hasOwn(payload, "teams");
   const fields = ["rounds", "turnTimerSeconds"];
+  if (includesTeams && includesScoring) fields.push("teams");
   if (includesVisibility) fields.push("visibility");
   if (includesScoring) fields.push("scoringMode");
   requireExactKeys(payload, fields);
-  if (includesScoring && !["pairwise", "collective", "hybrid"].includes(payload.scoringMode)) {
+  if (includesScoring && !SCORING_MODES.includes(payload.scoringMode)) {
     throw new ValidationError("Invalid scoring mode.", "INVALID_ROOM_SETTING");
   }
   if (includesVisibility && !["public", "private"].includes(payload.visibility)) {
@@ -179,6 +181,7 @@ export function validateRoomSettingsUpdate(payload) {
     throw new ValidationError("turnTimerSeconds must be 30, 60, 90, or null for no timer.", "INVALID_ROOM_SETTING");
   }
   return { rounds: payload.rounds, turnTimerSeconds: payload.turnTimerSeconds,
+    ...(includesTeams ? { teams: payload.teams } : {}),
     ...(includesScoring ? { scoringMode: payload.scoringMode } : {}),
     ...(includesVisibility ? { visibility: payload.visibility } : {}) };
 }

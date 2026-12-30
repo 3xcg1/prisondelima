@@ -12,7 +12,9 @@ Only the host can finish an unlimited match during reveal. The browser now sends
 
 The host may include `scoringMode` in a waiting-room `room:settings:update` alongside `rounds` and `turnTimerSeconds`, with optional `visibility`. Omitting the field preserves the current setting. New rooms default to `pairwise`. The visibility-only request is unchanged. The server includes the mode in room settings, copies it into the match at start and returns it on resumption.
 
-Only `pairwise` currently produces playable awards. The protocol recognizes `collective` and `hybrid` so an unavailable scorer can be distinguished from malformed input. A host requesting either receives `SCORING_MODE_UNAVAILABLE` before any settings change. Guests receive `FORBIDDEN` for a recognized mode. After countdown starts even the host receives `ROOM_NOT_EDITABLE`. Unknown modes fail validation with `INVALID_ROOM_SETTING`. Direct engine creation also rejects unsupported modes to prevent accidental pairwise results.
+For `collective` or `hybrid`, include `teams` with two nonempty arrays of player IDs. Every room member must appear exactly once. Check membership at save and again before countdown. A changed roster requires the host to update the assignment. Explicit `pairwise` clears teams. Unauthorized changes return `FORBIDDEN`, changes outside waiting return `ROOM_NOT_EDITABLE`, and invalid team assignments return `INVALID_ROOM_SETTING` without partial writes.
+
+Team modes add `individual` (per-player component) and `teamResults` (ordered votes, move and payoff per team) to completed history only. The room-wide vote remains separate. `points` and `totals` are authoritative for the selected mode. See the [scoring contract](gameplay-rules.md#m35-02-scoring-contract).
 
 ## M3.5-05 deadline-preserving recovery
 

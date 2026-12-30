@@ -30,13 +30,13 @@ For example, two Cooperate votes, one Defect and five abstentions yield Cooperat
 
 **No Decision** awards zero points to everyone, preserves scores and leaderboard positions, appears in history and reports, and consumes one configured round even if it is the last. Do not treat zero submissions as a tied vote. D13 governs statistical handling.
 
-**Current pairwise treatment.** M3.5-04 scores each pair of actual submissions. With fewer than two submitted moves in a nonempty vote, no pair can be evaluated. An abstainer or lone submitter has no pairwise award (shown as —), leaving the running score unchanged. This implementation uses the submitted-pair subtotal while M3.5-02 remains incomplete. It does not establish any collective or hybrid fallback.
+**Current pairwise treatment.** M3.5-04 scores each pair of actual submissions. With fewer than two submitted moves in a nonempty vote, no pair can be evaluated. An abstainer or lone submitter has no pairwise award (shown as —), leaving the running score unchanged.
 
 **One silent team while another submits** is distinct from whole-round No Decision (D06). A single submission also counts toward the submitted total (D04). Neither case establishes an individual payoff from the vote count alone.
 
 ## Scoring modes
 
-The host must be able to select one of three modes. Only individual pairwise scoring exists in M3.
+Pairwise is the default. The host can also choose collective or hybrid scoring and assign the two opposing rosters in the same waiting room.
 
 ### Individual pairwise
 
@@ -51,11 +51,18 @@ For a fully submitted round the individual score is the sum against all other pl
 
 ### Collective group
 
-Use the submitted-vote rule above to determine a collective decision. A vote determines a move, not a numerical reward. Apply D01–D02 and D06 for grouping, opponents, payoffs and distribution. A collective Defect does not by itself establish a score.
+Apply the submitted-vote rule separately to each team. In the current two-team implementation the collective payoff uses the existing Prisoner’s Dilemma matrix. Each cell lists **Team 1 / Team 2** points per member.
+
+| Team 1 decision | Team 2 cooperates | Team 2 defects |
+| --- | ---: | ---: |
+| Cooperate | 3 / 3 | 0 / 5 |
+| Defect | 5 / 0 | 1 / 1 |
+
+Every team member receives the full value G, including abstainers and players who voted against the majority. Never divide by team size or count an abstention as a move. If just one team submits, the other has no decision to compare against. G is unavailable for both teams. The room still records the actual submitted vote and counts the round.
 
 ### Hybrid
 
-Combine individual and collective performance. At 20 players the maximum fully submitted individual payoff is 95, compared with 5 for a single pair. Use D05 for scaling, weighting and rounding. Do not infer equal weights or a collective score range.
+Use **0.5 × I + 0.5 × G** when both components are available. I is the sum over all other submitters in the room, including teammates. G is the full per-member payoff. Keep half points without rounding or normalizing. With just one component, use its full value. With neither, record an unavailable award and leave the score unchanged. Whole-room No Decision takes precedence.
 
 ## M3.5-02 scoring contract
 
@@ -73,9 +80,9 @@ This contract describes the values to verify after closure. The [current runtime
 ### Calculation order
 
 1. **D13, empty room-wide vote.** If the entire roster abstains, return No Decision in every mode. Award exactly zero to each player. Preserve prior totals and ranks, record the round for history and reports and advance the completed count by one. This also applies on the final round.
-2. **D03–D04, individual component I.** Apply the payoff matrix above to a fully submitted roster. For a player with a submitted move, the subtotal against other submitters is 3 × (C − 1) for C or 5 × C + D − 1 for D, using counts across the pairwise roster. With abstentions this is only a subtotal. It does not define eligibility, an abstainer's award or a lone submitter's score.
-3. **D01–D02 and D06, collective component G.** For each applicable nonempty vote use Cooperate if C > D and Defect otherwise. Determine the collective payoff from the applicable group decisions and opponents, then distribute it under D02. G is the player's allocated amount. A silent group has no submitted majority. If another group submits, use D06 separately. Do not infer a tied vote from 0–0.
-4. **D05, hybrid.** Denote the approved combination by H(I, G). The inputs must belong to the same player and round. Use I for individual mode, G for collective mode and H for hybrid mode. Only the selected mode's award enters the cumulative total. H is symbolic and specifies no weights, rounding or fallback.
+2. **D03–D04, individual I.** Exclude abstentions. A submitter needs another submission to form a pair. Calculate I using the individual matrix above.
+3. **D02 and D06, collective G.** Resolve each team’s vote independently. Only compare two submitted team moves. Zero votes never break toward Defect.
+4. **D05, hybrid.** Combine each player’s own I and G for this round as above. Only the selected mode’s award enters the cumulative total.
 
 ### Component availability
 
@@ -85,8 +92,9 @@ These distinctions keep acceptance fixtures from silently assigning a payout.
 | --- | --- |
 | Computed value of 0 | A real score, for example the cooperator against one defector. Include it as an available value. |
 | Component outside the selected mode | No contribution is needed from that component. Individual mode can score a fully submitted round independently of G. |
-| Required component unavailable | Record which input is absent in the fixture. A lone voter has no submitted pair and a silent group has no vote result. Neither absence by itself specifies a numerical payout. |
-| Hybrid with only I, only G, or neither available | Exercise all three cases separately. The register does not give the payout for these combinations. Substituting zero, discarding a component or changing its weight would each introduce a scoring rule. |
+| Missing selected component in a single-mode match | Record null (—). Leave the total unchanged. |
+| Hybrid with only I or only G | Award the entire available value, including a genuine zero. |
+| Hybrid with neither | Record null (—) and preserve the total. |
 | No Decision | The explicit whole-round zero award applies even when neither component can be computed. |
 
 ### Expected outcomes
@@ -107,9 +115,19 @@ Vectors follow roster order. C and D denote submitted moves and A denotes absten
 | [A, A] and [C, D] | 1 / 1 / 2 room-wide | First group silent, second group Defect | Two submissions in the room. Check D06 independently of whole-round No Decision. |
 | A, A, A | 0 / 0 / 3 | No Decision | All modes award [0, 0, 0]. Prior [3, 9, 16] and ranks [3, 2, 1] remain unchanged. |
 
-The engine tests the D06 example using two explicit roster subsets against the same accepted submissions. A silent subset has no move. Only resolution of the complete roster converts an absent move into No Decision. This fixture does not assign teams in live rooms.
+### Numerical team examples
 
-**Numerical coverage limit.** The recorded requirements establish the votes, fully submitted pairwise scores and No Decision totals above. They do not give a numerical group payoff and allocation, partial participation awards, hybrid calculation or silent-group fallback. An unspecified expected amount in this document is distinct from an unavailable component during play. Do not use M3 timeout defaults as target examples.
+Brackets group the two opposing rosters. Each vector follows player order. A dash denotes unavailable points.
+
+| Choices | I | G | Hybrid |
+| --- | --- | --- | --- |
+| [C, D] / [C] | 3, 10, 3 | 5, 5, 0 | 4, 7.5, 1.5 |
+| [D, C] / [C, C] | 15, 6, 6, 6 | 5, 5, 0, 0 | 10, 5.5, 3, 3 |
+| [D, A] / [C, A] | 5, —, 0, — | 5, 5, 0, 0 | 5, 5, 0, 0 |
+| [C, D] / [A, A] | 0, 5, —, — | —, —, —, — | 0, 5, —, — |
+| [C, A] / [A, A] | —, —, —, — | —, —, —, — | —, —, —, — |
+
+For [A, A] / [A, A], No Decision awards [0, 0, 0, 0] in every mode without changing ranks or win, tie and loss counts.
 
 ## Recovery
 

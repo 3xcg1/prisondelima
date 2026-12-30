@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
 
-async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null, names = ["Host", "Guest 1", "Guest 2"], hostOptions = {}, timerSeconds = null) {
+async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null, names = ["Host", "Guest 1", "Guest 2"], hostOptions = {}, timerSeconds = null, scoringMode = "pairwise") {
   const players = [];
   for (let index = 0; index < names.length; index += 1) {
     const context = await browser.newContext(index === 0 ? hostOptions : {});
@@ -30,6 +30,11 @@ async function openMatch(browser, rounds = "1", beforeNavigation = async () => {
   await host.locator("#rounds-choice").selectOption(rounds === null ? "unlimited" : "custom");
   if (rounds !== null) await host.locator("#custom-rounds").fill(rounds);
   if (timerSeconds) await host.locator("#turn-timer-choice").selectOption(String(timerSeconds));
+  if (scoringMode !== "pairwise") {
+    await host.locator("#scoring-choice").selectOption(scoringMode);
+    await host.getByRole("checkbox", { name: "Host" }).check();
+    await host.getByRole("checkbox", { name: "Guest 1" }).check();
+  }
   await host.locator("#save-match-settings").click();
   await expect(host.locator("#room-rounds")).toHaveText(rounds ?? "Unlimited");
   for (const { page } of players) {
@@ -502,3 +507,24 @@ test("unlimited reveal shows final moves and only the host can finish", async ({
     await closePlayers(players);
   }
 });
+
+for (const [mode, totals] of [["collective", ["5", "5", "0"]], ["hybrid", ["7.5", "4", "1.5"]]]) {
+  test(mode + " uses the saved teams and updates every leaderboard", async ({ browser }) => {
+    const players = await openMatch(browser, "1", undefined, null, undefined, {}, null, mode);
+    try {
+      const [host, guest, other] = players.map(p => p.page);
+      await expect(guest.locator("#scoring-choice")).toBeHidden();
+      await host.locator("#game-cooperate").click();
+      await guest.locator("#game-defect").click();
+      await other.locator("#game-cooperate").click();
+      await host.locator("#game-close").click();
+      for (const { page } of players) {
+        await expect(page.locator("#game-standings tbody td:nth-child(5)")).toHaveText(totals);
+        await expect(page.locator("#game-vote-result")).toContainText("Team 1: Defect (5)");
+        await expect(page.locator("#game-vote-result")).toContainText("Team 2: Cooperate (0)");
+      }
+    } finally {
+      await closePlayers(players);
+    }
+  });
+}
