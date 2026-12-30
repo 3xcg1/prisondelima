@@ -13,7 +13,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 | M1 | 15/15 | Complete |
 | M2 | 16/16 | Scoped acceptance verified, user sign-off pending |
 | M3 | 11/13 | Core locally verified, online acceptance and final review pending |
-| M3.5 | 3/12 | Vote outcomes implemented, scoring contract in progress |
+| M3.5 | 4/12 | Deadline-preserving recovery implemented, scoring contract in progress |
 | M4 | 0/15 | Unstarted |
 | M5 | 0/13 | Unstarted |
 | M6 | 0/13 | Unstarted |
@@ -120,7 +120,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [ ] Complete online 2/3/20-player, independent-device/network, restart, cleanup and manual acceptance. Record exact human versus automated coverage.
 - [ ] Close M3 only after final acceptance. M3-12 and M3-13 remain open for online evidence and the final completion review. Their automated/local review portions are recorded in `docs/milestone-3-verification.md`.
 
-## Milestone 3.5 — Gameplay refinement and screen navigation (3/12 complete, 25%)
+## Milestone 3.5 — Gameplay refinement and screen navigation (4/12 complete, 33.3%)
 
 M3.5-01 proceeded on user instruction while M3 online acceptance remains pending. This does not close M3. Use the [gameplay rules](docs/gameplay-rules.md), [screen plan](docs/interface-navigation.md) and [acceptance plan](docs/pre-m4-architecture-review.md#future-acceptance-plan). Follow the proposed order below. Dependencies use the M3.5 task suffix. Each task includes its acceptance criteria.
 
@@ -128,7 +128,7 @@ M3.5-01 proceeded on user instruction while M3 online acceptance remains pending
 - [ ] **M3.5-02** *(Requires 01)* Map D01–D06 and D13 to scoring inputs, outputs and expected totals. Check full participation against the existing pairwise matrix and partial participation against the approved examples. [Contract and worked cases](docs/gameplay-rules.md#m35-02-scoring-contract) cover full pairwise scores, submitted votes, unavailable components and No Decision. Numerical checks for collective distribution, hybrid scaling and fallback, partial awards and silent groups remain incomplete.
 - [x] **M3.5-03** *(Requires 01)* [Editable submissions and authoritative closure](docs/m3-gameplay-contract.md). The host sees “All players have voted” after full participation and can close or wait. Private choice versions prevent stale retries. Server closure and expiry resolve once. Existing participation flags, timeout scoring and recovery pause are retained.
 - [x] **M3.5-04** [Abstentions, voting ties and No Decision](docs/m3-gameplay-contract.md). Verified zero awards, unchanged standings and completed history through the final round. Proceeded on user instruction with M3.5-02 partial. Only submitted pairs score in the current engine.
-- [ ] **M3.5-05** *(Requires 03, 04)* Preserve original deadlines and recover the correct round, choice and results across disconnects under D09–D10.
+- [x] **M3.5-05** *(Requires 03, 04)* Preserve original deadlines and recover the correct round, choice and results across disconnects under D09–D10.
 - [ ] **M3.5-06** *(Requires 02, 04, 05)* Provide host selection of all three scoring modes. Reject unauthorized changes and verify consistent settings and totals on all clients against approved examples.
 - [ ] **M3.5-07** *(Requires 05, 06)* Show round points and cumulative scores in the leaderboard. Verify approved progression for finite and unlimited matches under D11–D12.
 - [ ] **M3.5-08** *(Requires 05, 07)* Preserve session identity, authoritative state and recovery across navigation and refresh.

@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
 import {
-  createMatch, submitChoice, closeRound, expireTurn, acknowledgeRound, pauseMatch,
-  resumeMatch, abortMatch, endMatch, createPublishSerializer,
+  createMatch, submitChoice, closeRound, expireTurn, acknowledgeRound, abortMatch, endMatch, createPublishSerializer,
 } from "./gameEngine.js";
 import { requireRoomHost, returnRoomToWaiting } from "./room-service.js";
 import { serializePublicRoom } from "./room-model.js";
@@ -64,27 +63,30 @@ export function createMatchController(io, logger, registry) {
 
   function start(room) {
     room.match = createMatch({ matchId: randomUUID(), players: room.players, settings: room.settings });
-    if (room.players.some((player) => !player.socketId)) pauseMatch(room.match);
     publish(room);
     scheduleTurn(room);
   }
 
-  function disconnected(room) {
+  // Network events never suspend play or create another deadline. Settle an
+  // overdue round before publishing a recovery snapshot or handling departure.
+  function settleDeadline(room) {
     if (!room.match) return;
-    pauseMatch(room.match);
-    clearTurnTimer(room.code);
-    publish(room);
+    const { match } = room;
+    if (match.deadline !== null && Date.now() >= match.deadline) {
+      expireTurn(match);
+      clearTurnTimer(room.code);
+    }
   }
 
   function resumed(room) {
     if (!room.match) return;
-    if (room.players.every((player) => player.socketId)) resumeMatch(room.match);
+    settleDeadline(room);
     publish(room);
-    scheduleTurn(room);
   }
 
   function departed(room, reason) {
     if (!room.match) return;
+    settleDeadline(room);
     abortMatch(room.match, reason);
     clearTurnTimer(room.code);
     publish(room);
@@ -155,5 +157,5 @@ export function createMatchController(io, logger, registry) {
     turnTimers.clear();
   }
 
-  return { start, disconnected, resumed, departed, register, close };
+  return { start, resumed, departed, register, close };
 }

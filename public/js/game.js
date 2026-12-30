@@ -33,8 +33,7 @@ export function bindGame(socket) {
 
   const updateTimer = () => {
     if (!match || panel.hidden) return;
-    if (match.phase === "paused") timer.textContent = "Turn timer paused during connection recovery.";
-    else if (match.phase === "choosing" && match.deadline !== null) {
+    if (match.phase === "choosing" && match.deadline !== null) {
       const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));
       timer.textContent = seconds > 0 ? `Time remaining approximately ${seconds} seconds.` : "Deadline reached. Waiting for the server…";
     } else timer.textContent = match.phase === "choosing" ? "No turn timer." : "";
@@ -77,7 +76,6 @@ export function bindGame(socket) {
     progress.value = match.history.length;
     if (!socket.connected || recovering) notice.textContent = "Connection interrupted. Restoring your match and latest choice…";
     else if (feedback) notice.textContent = feedback;
-    else if (match.phase === "paused") notice.textContent = "Match paused. Waiting for all disconnected players to return within 30 seconds.";
     else if (match.phase === "choosing") notice.textContent = ownPlayer().submitted
       ? `Current choice: ${formatMove(match.ownChoice)}. You can change it until the round closes.`
       : "Choose Cooperate or Defect. Your choice stays hidden until this round is resolved.";

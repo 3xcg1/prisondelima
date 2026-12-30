@@ -64,8 +64,6 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
     acknowledged: new Set(),
     history: [],
     deadline: null,
-    pausedPhase: null,
-    remainingTurnMs: null,
     reason: null,
   };
   if (settings.turnTimerSeconds !== null) match.deadline = now + settings.turnTimerSeconds * 1000;
@@ -213,40 +211,12 @@ export function acknowledgeRound(match, playerId, { round }, now = Date.now()) {
   return match;
 }
 
-/** Preserve the whole match and remaining turn time during temporary network loss. */
-export function pauseMatch(match, now = Date.now()) {
-  requireTime(now);
-  if (TERMINAL_PHASES.has(match.phase) || match.phase === "paused") return match;
-  // A deadline reached before the disconnect still resolves under the existing timer policy.
-  expireTurn(match, now);
-  if (TERMINAL_PHASES.has(match.phase)) return match;
-  match.pausedPhase = match.phase;
-  match.remainingTurnMs = match.deadline === null ? null : Math.max(0, match.deadline - now);
-  match.deadline = null;
-  match.phase = "paused";
-  match.revision += 1;
-  return match;
-}
-
-export function resumeMatch(match, now = Date.now()) {
-  requireTime(now);
-  if (match.phase !== "paused") return match;
-  match.phase = match.pausedPhase;
-  match.deadline = match.remainingTurnMs === null ? null : now + match.remainingTurnMs;
-  match.pausedPhase = null;
-  match.remainingTurnMs = null;
-  match.revision += 1;
-  return match;
-}
-
 /** Departures/expiry abort the fixed-roster match while retaining completed rounds. */
 export function abortMatch(match, reason = "A participant left the match.") {
   if (TERMINAL_PHASES.has(match.phase)) return match;
   match.phase = "aborted";
   match.reason = reason;
   match.deadline = null;
-  match.pausedPhase = null;
-  match.remainingTurnMs = null;
   match.revision += 1;
   return match;
 }

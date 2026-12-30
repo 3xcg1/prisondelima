@@ -22,7 +22,6 @@ export function renderStandings(body, match, playerId) {
     let status = player.submitted ? "Submitted" : "Choosing";
     if (match.phase === "reveal") status = player.acknowledged ? "Ready for next round" : "Viewing reveal";
     if (["finished", "aborted"].includes(match.phase)) status = "Match ended";
-    if (match.phase === "paused") status = player.submitted ? "Submitted · Paused" : "Paused";
     appendTableRow(body, [player.rank, `${player.displayName}${player.playerId === playerId ? " (you)" : ""}`,
       status, player.score, player.roundsWon, player.roundsTied, player.roundsLost], player.playerId);
   }

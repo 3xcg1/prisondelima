@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5-05 — Recovery during live rounds
+
+- Preserve deadlines and editable choices across network loss. Restore completed results after closure. Retain the existing grace window, host permissions and abort rules.
+
 ## M3.5-04 — Abstentions and No Decision
 
 - Missing moves now abstain. Completed history shows vote counts and outcomes. Nonempty ties yield Defect without changing individual moves. Empty rounds award zero, preserve standings and count toward match completion.

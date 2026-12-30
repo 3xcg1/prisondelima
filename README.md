@@ -12,7 +12,7 @@ Render Free staging preparation is included. Service creation, deployment and on
 
 ## Planned gameplay and screens
 
-[M3.5-03](docs/m3-gameplay-contract.md) lets players change their choice until closure. After everyone submits, the host sees “All players have voted” and can select **Close round** or let the timer run. Without a timer the host must close. The server reveals the latest accepted moves together. M3.5-04 records missing moves as abstentions. Only submitted pairs score. A nonempty tied vote yields Defect. An empty vote records No Decision and awards zero without changing standings. Recovery still freezes time. The configured room maximum remains 3–32, default 20.
+[M3.5-03](docs/m3-gameplay-contract.md) lets players change their choice until closure. After everyone submits, the host sees “All players have voted” and can select **Close round** or let the timer run. Without a timer the host must close. The server reveals the latest accepted moves together. M3.5-04 records missing moves as abstentions. Only submitted pairs score. A nonempty tied vote yields Defect. An empty vote records No Decision and awards zero without changing standings. M3.5-05 keeps the server deadline running through temporary disconnects. The configured room maximum remains 3–32, default 20.
 
 The [roadmap](TODO.md) tracks [M3.5 acceptance planning](docs/pre-m4-architecture-review.md#m35-01-acceptance-map) before M4. Its [approved gameplay targets](docs/gameplay-rules.md) include selectable scoring modes. The [screen plan](docs/interface-navigation.md) separates live play from M4 private analysis and group reports. Groups of 20–40 are an intended use case and 60 is a performance target. Current capacity has not increased.
 
@@ -127,7 +127,7 @@ Room actions pause while disconnected or recovering. The resumed server snapshot
 
 Public/private visibility is synchronized metadata in M2; both room types currently use code-based joining. Public discovery is not implemented (the room browser is optional).
 
-Transport reconnection is separate from room recovery. Waiting-room and in-match identity can be restored within the existing 30-second window. In-match disconnect pauses the shared game and its deadline. Expiry or explicit departure aborts the fixed-roster match. Successful rotation is confirmed with `room:resume:confirm` so a lost recovery response can safely retry its preceding credential while disconnected.
+Transport reconnection is separate from room recovery. Waiting-room and in-match identity can be restored within the existing 30-second window. During a disconnect, connected players may continue and the server resolves timed rounds on schedule. A returning player receives the current round, their latest accepted choice and completed history. Expiry or explicit departure aborts the fixed-roster match. Successful rotation is confirmed with `room:resume:confirm` so a lost recovery response can safely retry its preceding credential while disconnected.
 
 ## Legacy prototypes
 

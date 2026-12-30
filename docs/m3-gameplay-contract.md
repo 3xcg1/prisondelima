@@ -1,5 +1,11 @@
 # M3 shared multiplayer gameplay
 
+## M3.5-05 deadline-preserving recovery
+
+A temporary disconnect changes room connectivity only. It does not alter the match phase, deadline, choice or private version. Other members may continue. The current host keeps authority during the existing 30-second grace window. Guests cannot close on behalf of a missing host. A timed round closes on schedule, including when the host is offline. An untimed round still needs the host to return and close it.
+
+On resume, validate the existing rotating credential, settle any overdue turn before publishing and send the returning socket full retained history with the authoritative current phase. A still-open choice remains editable at its saved version. A completed round remains locked. Explicit departure or grace expiry still aborts an active match and preserves completed rounds. A finished match stays finished. Process replacement still ends the session.
+
 ## M3.5-04 vote results and abstentions
 
 At closure each completed history entry carries the room-wide vote result. The same entry is available in incremental updates and full recovery history. No running totals are sent. These results describe the vote separately from the existing pairwise score.
@@ -28,7 +34,7 @@ The following changes supersede the M3 locking and automatic reveal rules below.
 
 The last submission leaves the round open. The host sees “All players have voted” and can close or wait. All players may revise until closure. Without a timer the host must close after everyone submits. During timed play neither a submission nor a revision moves the deadline. At or after the deadline, expiry takes precedence over a late edit or close even when the timer callback is delayed. The server resolves once, then publishes the same completed history to each recipient. Late edits and repeated close requests cannot change it.
 
-M3.5-04 supersedes the timeout Defect policy. The existing recovery pause continues. `match:next` acknowledges results. `match:end` remains the unlimited-match termination control.
+M3.5-04 supersedes the timeout Defect policy. M3.5-05 supersedes the recovery pause. `match:next` acknowledges results. `match:end` remains the unlimited-match termination control.
 
 ## Historical M3 contract
 

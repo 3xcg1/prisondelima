@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   abortMatch, acknowledgeRound, closeRound, createMatch, createPublishSerializer, endMatch, expireTurn,
-  pauseMatch, resumeMatch, serializeMatch, submitChoice,
+  serializeMatch, submitChoice,
 } from "../server/gameEngine.js";
 
 function matchWith(count = 3, settings = {}) {
@@ -187,8 +187,6 @@ test("a deadline with no submissions completes one final round for all twenty pa
   assert.ok(match.players.every(p => !p.roundsTied && !p.roundsWon && !p.roundsLost && !p.defectCount));
   assert.equal(serializeMatch(match, "p0").players.every((player) => player.rank === 1), true);
   const revision = match.revision;
-  pauseMatch(match, 31_001);
-  resumeMatch(match, 31_002);
   abortMatch(match, "Late cleanup");
   expireTurn(match, 40_000);
   assert.equal(match.phase, "finished");
@@ -261,44 +259,20 @@ test("all players acknowledge once before one shared round opens and stale ackno
   assert.throws(() => acknowledgeRound(match, "p0", { round: 1 }, 2001), { code: "STALE_ROUND" });
 });
 
-test("pause and recovery preserve locked choices and freeze remaining time", () => {
-  const match = matchWith(3, { turnTimerSeconds: 30 });
+test("recovery snapshots retain the deadline and private edit version, then the locked result", () => {
+  const match = matchWith(2, { turnTimerSeconds: 30 });
   submitChoice(match, "p0", { round: 1, choice: "cooperate" }, 2000);
-  pauseMatch(match, 10_000);
-  const revision = match.revision;
-  pauseMatch(match, 11_000);
-  expireTurn(match, 100_000);
-  assert.equal(match.revision, revision);
-  assert.equal(match.phase, "paused");
-  assert.equal(match.deadline, null);
-  assert.equal(serializeMatch(match, "p0").ownChoice, "cooperate");
-  assert.equal(serializeMatch(match, "p1").history.length, 0);
-  assert.throws(() => submitChoice(match, "p1", { round: 1, choice: "cooperate" }, 11_000), { code: "INVALID_MATCH_PHASE" });
-  resumeMatch(match, 20_000);
-  assert.equal(match.deadline, 41_000);
-  assert.equal(match.phase, "choosing");
-  assert.throws(() => submitChoice(match, "p0", { round: 1, choice: "defect" }, 20_001), { code: "STALE_CHOICE" });
-});
-
-test("a disconnect at deadline resolves the expired turn before pausing reveal", () => {
-  const match = matchWith(3, { turnTimerSeconds: 30 });
-  pauseMatch(match, 31_000);
-  assert.equal(match.phase, "paused");
-  assert.equal(match.pausedPhase, "reveal");
-  assert.equal(match.history.length, 1);
-  resumeMatch(match, 32_000);
-  assert.equal(match.phase, "reveal");
-  assert.equal(match.deadline, null);
-});
-
-test("pause during reveal retains acknowledgments and all-player history", () => {
-  const match = matchWith();
-  chooseAll(match, ["cooperate", "cooperate", "defect"]);
-  acknowledgeRound(match, "p0", { round: 1 }, 1002);
-  pauseMatch(match, 1003);
-  assert.equal(serializeMatch(match, "p1").history[0].points.p2, 10);
-  resumeMatch(match, 2000);
-  assert.equal(serializeMatch(match, "p0").players[0].acknowledged, true);
+  const recovered = serializeMatch(match, "p0");
+  assert.equal(recovered.deadline, 31000);
+  submitChoice(match, "p0", { round: 1, choice: "defect", choiceVersion: recovered.ownChoiceVersion }, 30999);
+  expireTurn(match, recovered.deadline);
+  assert.equal(serializeMatch(match, "p0").history[0].choices.p0, "defect");
+  acknowledgeAll(match, 32000);
+  const later = serializeMatch(match, "p0");
+  assert.equal(later.round, 2);
+  assert.equal(later.ownChoice, null);
+  assert.equal(later.deadline, 62000);
+  assert.equal(later.history[0].choices.p0, "defect");
 });
 
 test("final standings include all participants, equal ranks, rates and streaks", () => {
@@ -445,7 +419,7 @@ test("invalid roster, settings and server clock are rejected", () => {
   assert.throws(() => matchWith(33), { code: "INVALID_MATCH" });
   assert.throws(() => matchWith(3, { rounds: 0 }), { code: "INVALID_MATCH_SETTING" });
   assert.throws(() => matchWith(3, { turnTimerSeconds: 1 }), { code: "INVALID_MATCH_SETTING" });
-  assert.throws(() => pauseMatch(matchWith(), NaN), { code: "INVALID_MATCH_TIME" });
+  assert.throws(() => expireTurn(matchWith(), NaN), { code: "INVALID_MATCH_TIME" });
 });
 
 test("publish shares competition ranks while keeping choices and history per recipient", () => {

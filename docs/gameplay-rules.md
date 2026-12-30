@@ -1,6 +1,6 @@
 # Gameplay rules for M3.5
 
-**M3.5-03 and M3.5-04 implement editing, closure, abstentions and room-wide vote outcomes.** Revised recovery and leaderboard progression remain later tasks. The [project specification](../PROJECT_SPEC.md) governs these requirements. The [M3 contract](m3-gameplay-contract.md) describes what runs today. Decision IDs refer to the [decision register](pre-m4-architecture-review.md#decision-register).
+**M3.5-03 and M3.5-04 implement editing, closure, abstentions and room-wide vote outcomes.** M3.5-05 preserves deadlines. Leaderboard progression remains a later task. The [project specification](../PROJECT_SPEC.md) governs these requirements. The [M3 contract](m3-gameplay-contract.md) describes what runs today. Decision IDs refer to the [decision register](pre-m4-architecture-review.md#decision-register).
 
 ## Participation and setup
 
@@ -113,4 +113,4 @@ Vectors follow roster order. C and D denote submitted moves and A denotes absten
 
 Restore the same participant to the authoritative current round. Before closure show the latest accepted choice and allow revisions. After closure restore the locked result in the appropriate round, including completed history if play advanced. A connection interruption must never erase an accepted submission. Reconnection must never restart, extend or reset the original server deadline.
 
-The current M3 pause and remaining-time calculation cannot provide this deadline guarantee. D09–D10 cover grace, expiry, permanent departure and host loss. Recovery after server process replacement is outside the existing in-memory guarantee.
+M3.5-05 removes the M3 pause and deadline reconstruction. D09–D10 cover grace, expiry, permanent departure and host loss. Recovery after server process replacement is outside the existing in-memory guarantee.

@@ -291,7 +291,6 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       const result = disconnectRoomMemberForSocket({ registry: roomRegistry, socketId: socket.id });
       if (!result) return;
       const { room, player } = result;
-      matches.disconnected(room);
       if (result.countdownCancelled) {
         clearTimeout(countdownTimers.get(room.code));
         countdownTimers.delete(room.code);

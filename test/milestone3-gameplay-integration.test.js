@@ -246,15 +246,15 @@ test("gameplay rejects forged, extra, stale, duplicate, wrong-room and unauthori
   for (const player of match.players) assert.equal(player.score, reconstructed[1].totals[player.playerId]);
 });
 
-test("a disconnected player resumes the same match and locked choice with private redacted state", async (t) => {
-  const { players } = await matchRoom(t, 3);
+test("a disconnected player resumes the same deadline and editable choice with private redacted state", async (t) => {
+  const { players } = await matchRoom(t, 3, 1, 30);
   const [host, guest, third] = players;
   const locked = event(guest.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
   choose(guest, "cooperate");
   const { match: original } = await locked;
-  const paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  const offline = event(host.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
   guest.socket.close();
-  await paused;
+  await offline;
   const restored = await connect(t);
   const resumed = event(restored.socket, "room:resumed");
   const recovered = event(restored.socket, "match:state", ({ match }) => match.phase === "choosing");
@@ -265,10 +265,14 @@ test("a disconnected player resumes the same match and locked choice with privat
   assert.notEqual(identity.reconnectToken, guest.reconnectToken);
   assert.equal(match.matchId, original.matchId);
   assert.equal(match.round, 1);
+  assert.equal(match.deadline, original.deadline);
   assert.equal(match.ownChoice, "cooperate");
   assert.equal(match.history.length, 0);
   assert.ok(match.players.every((player) => !Object.hasOwn(player, "choice")));
   await rejected(restored, "match:choose", { matchId: match.matchId, round: 1, choice: "defect" });
+  const edit = event(restored.socket, "match:state", ({ match }) => match.ownChoiceVersion === 2);
+  restored.socket.emit("match:choose", { matchId: match.matchId, round: 1, choice: "defect", choiceVersion: match.ownChoiceVersion });
+  assert.equal((await edit).match.deadline, original.deadline);
   const stale = await connect(t);
   await rejected(stale, "room:resume", { reconnectToken: guest.reconnectToken });
   const finished = event(host.socket, "match:state", ({ match: state }) => state.phase === "finished");
@@ -276,7 +280,7 @@ test("a disconnected player resumes the same match and locked choice with privat
   choose(third, "defect");
   await closeWhenReady(host);
   const { match: result } = await finished;
-  assert.equal(result.history[0].choices[guest.playerId], "cooperate");
+  assert.equal(result.history[0].choices[guest.playerId], "defect");
 });
 
 test("explicit departure aborts the fixed-roster match and remaining players can reset safely", async (t) => {
@@ -301,9 +305,9 @@ test("a lost resume reply can retry its previous token until the replacement is 
   const locked = event(guest.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
   choose(guest, "cooperate");
   const original = (await locked).match;
-  let paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  let offline = event(host.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
   guest.socket.close();
-  await paused;
+  await offline;
   const interrupted = await connect(t);
   const firstReply = event(interrupted.socket, "room:resumed");
   interrupted.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
@@ -312,9 +316,9 @@ test("a lost resume reply can retry its previous token until the replacement is 
   const overlap = await rejected(retried, "room:resume", { reconnectToken: guest.reconnectToken });
   assert.equal(overlap.code, "PLAYER_STILL_CONNECTED");
   // Simulate a client which never saved or confirmed the rotated credential.
-  paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  offline = event(host.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
   interrupted.socket.close();
-  await paused;
+  await offline;
   const identity = event(retried.socket, "room:resumed");
   const recovered = event(retried.socket, "match:state", ({ match }) => match.phase === "choosing");
   retried.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
@@ -327,30 +331,32 @@ test("a lost resume reply can retry its previous token until the replacement is 
   const barrier = event(retried.socket, "connection:acknowledged");
   retried.socket.emit("connection:ack", { socketId: retried.socket.id });
   await barrier;
-  paused = event(host.socket, "match:state", ({ match: state }) => state.phase === "paused");
+  offline = event(host.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
   retried.socket.close();
-  await paused;
+  await offline;
   const stale = await connect(t);
   const error = await rejected(stale, "room:resume", { reconnectToken: guest.reconnectToken });
   assert.equal(error.code, "INVALID_RECONNECT_TOKEN");
 });
 
-test("partial recovery stays paused and a missing participant's real 30-second expiry aborts everyone", async (t) => {
+test("partial recovery permits play and a missing participant's real 30-second expiry aborts everyone", async (t) => {
   const { players } = await matchRoom(t, 3);
   const [host, guest, third] = players;
-  let paused = event(host.socket, "match:state", ({ match }) => match.phase === "paused");
+  let offline = event(host.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
   guest.socket.close();
-  await paused;
-  paused = event(host.socket, "room:updated", ({ room }) => room.players.filter((player) => !player.connected).length === 2);
+  await offline;
+  offline = event(host.socket, "room:updated", ({ room }) => room.players.filter((player) => !player.connected).length === 2);
   third.socket.close();
-  await paused;
+  await offline;
   const restored = await connect(t);
   const resumed = event(restored.socket, "room:resumed");
-  const stillPaused = event(restored.socket, "match:state", ({ match }) => match.phase === "paused");
+  const active = event(restored.socket, "match:state", ({ match }) => match.phase === "choosing");
   restored.socket.emit("room:resume", { reconnectToken: guest.reconnectToken });
   assert.equal((await resumed).playerId, guest.playerId);
-  assert.equal((await stillPaused).match.players.length, 3);
-  await rejected(host, "match:choose", { matchId: host.latest.matchId, round: 1, choice: "cooperate" });
+  assert.equal((await active).match.players.length, 3);
+  const saved = event(host.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
+  choose(host, "cooperate");
+  await saved;
   const aborted = event(host.socket, "match:state", ({ match }) => match.phase === "aborted", 35_000);
   const { match } = await aborted;
   assert.equal(match.players.length, 3);
@@ -403,4 +409,25 @@ test("the real server deadline records abstentions once and publishes identical 
   }
   await rejected(guest, "match:choose", { matchId: snapshots[0].matchId, round: 1, choice: "cooperate" });
   for (const player of players) assert.equal(player.snapshots.filter((match) => match.phase === "finished").length, 1);
+});
+
+test("a host disconnect does not suspend the round or grant guests closure", async (t) => {
+  const { players: [host, guest] } = await matchRoom(t, 2, 1, 30);
+  const { matchId, round, deadline } = host.latest;
+  const saved = event(host.socket, "match:state", ({ match }) => match.ownChoice === "defect");
+  choose(host, "defect");
+  await saved;
+  await new Promise(resolve => setTimeout(resolve, 2000)); // Keep grace expiry after the turn deadline.
+  const offline = event(guest.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
+  host.socket.close();
+  await offline;
+  const ready = event(guest.socket, "match:state", ({ match }) => match.players.every(p => p.submitted));
+  choose(guest, "cooperate");
+  assert.equal((await ready).match.deadline, deadline);
+  assert.equal((await rejected(guest, "match:close", { matchId, round })).code, "FORBIDDEN");
+  const final = await event(guest.socket, "match:state", ({ match }) => match.phase === "finished", 35000);
+  const restored = await connect(t);
+  const snapshot = event(restored.socket, "match:state");
+  restored.socket.emit("room:resume", { reconnectToken: host.reconnectToken });
+  assert.deepEqual((await snapshot).match.history, final.match.history);
 });
