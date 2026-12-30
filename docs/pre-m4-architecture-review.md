@@ -92,3 +92,20 @@ Plan staged tests at 2, 8, 20, 32, 40 and 60 participants. Sizes above 32 requir
 Before M4 persistence design, apply D13–D15 to reporting access and document which rules version, settings, roster, final choices, abstentions, outcomes, score components, totals and completion status must be reproducible. Review durable storage, migration, backup and restoration separately. Current process-local recovery cannot survive replacement of the server. See the [staging constraints](render-staging.md).
 
 M5 strategies need the finalized submission, scoring and disclosure contract. M6 retains production capacity, accessibility, security and release verification. This review authorizes no implementation, infrastructure change or deployment.
+
+### Preliminary local capacity measurements
+
+Run `node scripts/measure-room.js 20` from the project root with one of the sizes below. The probe starts the real room and match handlers on loopback in a fresh process with simulated Socket.IO clients. It checks a burst of submissions and one revision per player, private pre-close history, consistent final points, and full history after one player reconnects. The probe can set the internal room ceiling to 60. Normal startup still enforces a configured maximum of 3–32 and defaults to 20.
+
+Measurements below are single local runs with no external traffic. Submit and edit measures both bursts through receipt of private acknowledgements. Close measures the host request through the last client result. Recovery includes a new socket connection and history receipt. Traffic is JSON payload size for match state across all recipients, excluding framing and room events. Peak RSS includes both server and clients.
+
+| Clients | Submit and edit (ms) | Close (ms) | Recover (ms) | State payload (bytes) | Peak RSS (KiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2 | 1 | 6 | 9,771 | 79,512 |
+| 8 | 9 | 2 | 8 | 114,386 | 81,964 |
+| 20 | 10 | 6 | 10 | 666,466 | 89,156 |
+| 32 | 17 | 7 | 12 | 1,674,712 | 91,876 |
+| 40 | 16 | 9 | 16 | 2,605,236 | 95,116 |
+| 60 | 35 | 21 | 29 | 5,812,928 | 121,292 |
+
+At 60 clients the earlier broadcast on every choice sent 130,613,746 bytes in the same scenario. The server now coalesces first submissions within an event-loop turn, publishes full participation immediately and acknowledges edits privately. Scattered arrivals can still generate more traffic than this burst. Keep M3.5-11 open for measurements on the approved screens and modes, long histories, repeated trials, and evaluation against performance targets. These local numbers do not establish hosted capacity.

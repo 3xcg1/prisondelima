@@ -19,7 +19,15 @@ export function createMatchController(io, logger, registry) {
     turnTimers.delete(roomCode);
   }
 
-  function publish(room) {
+  // Coalesce simultaneous first votes into one roster refresh. Any immediate
+  // broadcast (including closure) supersedes the pending snapshot.
+  const pendingVotes = new WeakMap();
+
+  function publish(room, recipient = null) {
+    if (!recipient && pendingVotes.has(room)) {
+      clearImmediate(pendingVotes.get(room));
+      pendingVotes.delete(room);
+    }
     if (!room.match) return;
     const match = room.match;
     const transition = `${match.phase}:${match.round}:${match.history.length}`;
@@ -31,7 +39,7 @@ export function createMatchController(io, logger, registry) {
       publishedTransitions.set(match, transition);
     }
     const serializeFor = createPublishSerializer(match);
-    for (const player of room.players) {
+    for (const player of recipient ? [recipient] : room.players) {
       if (player.socketId) {
         const socket = io.sockets.sockets.get(player.socketId);
         if (!socket) continue;
@@ -117,7 +125,17 @@ export function createMatchController(io, logger, registry) {
     registerValidatedHandler(socket, "match:choose", validateMatchChoice, (payload) => {
       const { room, player, match } = memberMatch(socket, payload.matchId);
       submitChoice(match, player.playerId, payload, checkDeadline(room));
-      publish(room);
+      if (match.choices.size === match.players.length && payload.choiceVersion === 0) {
+        publish(room);
+      } else if (payload.choiceVersion > 0) {
+        // A revision changes only the sender's private fields.
+        publish(room, player);
+      } else if (!pendingVotes.has(room)) {
+        pendingVotes.set(room, setImmediate(() => {
+          pendingVotes.delete(room);
+          if (room.match === match) publish(room);
+        }));
+      }
     }, logger);
 
     registerValidatedHandler(socket, "match:close", validateMatchRound, (payload) => {

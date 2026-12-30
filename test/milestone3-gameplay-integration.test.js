@@ -130,6 +130,7 @@ test("only the host can close a fully submitted round and reveal the latest priv
   choose(guest, "cooperate");
   assert.equal((await ready).match.phase, "choosing");
   assert.equal((await rejected(guest, "match:close", request)).code, "FORBIDDEN");
+  const publicSnapshotCount = host.snapshots.length;
   const edited = event(guest.socket, "match:state", ({ match }) => match.ownChoiceVersion === 2);
   guest.socket.emit("match:choose", { ...request, choice: "defect", choiceVersion: 1 });
   assert.equal((await edited).match.ownChoice, "defect");
@@ -138,6 +139,7 @@ test("only the host can close a fully submitted round and reveal the latest priv
   const final = [host, guest].map(p => event(p.socket, "match:state", ({ match }) => match.phase === "finished"));
   await closeWhenReady(host);
   const [a, b] = await Promise.all(final);
+  assert.equal(host.snapshots.length, publicSnapshotCount + 1, "private edits do not publish to the host");
   assert.deepEqual(a.match.history, b.match.history);
   assert.deepEqual(a.match.history[0].points, { [host.playerId]: 0, [guest.playerId]: 5 });
   assert.equal((await rejected(host, "match:close", request)).code, "INVALID_MATCH_PHASE");

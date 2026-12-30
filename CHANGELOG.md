@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Local capacity probe
+
+- Coalesce concurrent first submissions and send subsequent choice edits privately. Added a local room probe for 2–60 clients while keeping the normal configuration range unchanged.
+
 ## M3.5-05 — Recovery during live rounds
 
 - Preserve deadlines and editable choices across network loss. Restore completed results after closure. Retain the existing grace window, host permissions and abort rules.

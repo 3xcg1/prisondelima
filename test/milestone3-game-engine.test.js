@@ -77,11 +77,13 @@ test("three mixed choices award 3,3,10 and twenty mixed choices award 54 to coop
   assert.equal(twenty.history[0].points.p19, 95);
 });
 
-test("configured 32-player capacity is supported without changing the room limit", () => {
-  const match = matchWith(32, { rounds: 1 });
-  chooseAll(match, Array(32).fill("cooperate"));
-  assert.equal(match.phase, "finished");
-  assert.equal(match.history[0].points.p31, 93);
+test("pairwise scoring supports the configured maximum and larger capacity probes", () => {
+  for (const count of [32, 40, 60]) {
+    const match = matchWith(count, { rounds: 1 });
+    chooseAll(match, Array(count).fill("cooperate"));
+    assert.equal(match.phase, "finished");
+    assert.ok(match.players.every(player => player.score === 3 * (count - 1)));
+  }
 });
 
 test("nineteen submissions do not reveal and snapshots expose only the recipient's choice", () => {
@@ -416,7 +418,7 @@ test("history offsets reject invalid ranges and skip copying previously delivere
 
 test("invalid roster, settings and server clock are rejected", () => {
   assert.throws(() => matchWith(1), { code: "INVALID_MATCH" });
-  assert.throws(() => matchWith(33), { code: "INVALID_MATCH" });
+  assert.throws(() => matchWith(61), { code: "INVALID_MATCH" });
   assert.throws(() => matchWith(3, { rounds: 0 }), { code: "INVALID_MATCH_SETTING" });
   assert.throws(() => matchWith(3, { turnTimerSeconds: 1 }), { code: "INVALID_MATCH_SETTING" });
   assert.throws(() => expireTurn(matchWith(), NaN), { code: "INVALID_MATCH_TIME" });

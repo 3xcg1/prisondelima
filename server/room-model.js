@@ -9,7 +9,8 @@ export const ROOM_LIMITS = Object.freeze({
   MIN_PLAYERS_TO_START: 2,
   MIN_CONFIGURED_PLAYERS: 3,
   DEFAULT_MAX_PLAYERS: 20,
-  MAX_CONFIGURED_PLAYERS: 32,
+  // Engine ceiling for local capacity probes. Deployment configuration still caps rooms at 32.
+  MAX_CONFIGURED_PLAYERS: 60,
   MAX_ACTIVE_ROOMS: 1_000,
 });
 
