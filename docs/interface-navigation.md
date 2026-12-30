@@ -30,3 +30,9 @@ Personal Analysis is a separate destination from Home. A player's room role alon
 M3 currently renders forms, waiting room, play and results in the lobby document. The target separates those screens while preserving session identity, server state, connection feedback and private recovery credentials. Navigation must not act as an implicit leave, resubmit a choice, change a deadline or expose another player's data. On recovery, use the authoritative room and match snapshots to restore the appropriate screen even if the round changed.
 
 Use [D11–D12](pre-m4-architecture-review.md#decision-register) for progression and unlimited matches. The earlier five-second example does not establish the approved timing. A single document with a shared Socket.IO connection was an implementation suggestion.
+
+## Active Game design proposal
+
+[Desktop host view](review/active-game-desktop.png) · [Mobile host view](review/active-game-mobile.png)
+
+These static examples await visual approval. The desktop layout places decisions and host controls next to current standings. Mobile stacks the same panels, keeping the timer and decision buttons first. The last-round column refers to completed play. Expand history for past decisions and pair results. Participant views omit host actions. The sample roster, choices and time are illustrative.
