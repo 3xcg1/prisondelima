@@ -4,11 +4,19 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 ## Current status
 
-M1/M2 are protected by local checkpoint `dda3669`. M3 implements the approved Option C core with 2–20 active players in one shared match. Every participant locks one hidden choice per round and plays every other participant. The server owns all pairwise scores, shared reveals, history, standings, deadlines and recovery.
+M1/M2 are protected by local checkpoint `dda3669`. M3 implements the approved Option C core with 2–20 active players in one shared match. Every participant plays every other participant with one hidden move per round. The server owns all pairwise scores, shared reveals, history, standings, deadlines and recovery.
 
-Gameplay is available in the lobby page after the existing countdown. Temporary network loss can restore the same player, round and locked move within 30 seconds. Server restart or redeployment ends affected sessions and permits fresh room creation. Match state is process-local.
+Gameplay is available in the lobby page after the existing countdown. Temporary network loss can restore the same player, round and latest move within 30 seconds. Server restart or redeployment ends affected sessions and permits fresh room creation. Match state is process-local.
 
 Render Free staging preparation is included. Service creation, deployment and online multi-device acceptance await separate approval. Only the user performs GitHub pushes. Local test results and remaining acceptance are recorded in [M3 verification](docs/milestone-3-verification.md).
+
+## Planned gameplay and screens
+
+[M3.5-03](docs/m3-gameplay-contract.md) lets players change their choice until closure. After everyone submits, the host sees “All players have voted” and can select **Close round** or let the timer run. Without a timer the host must close. The server reveals the latest accepted moves together. M3.5-04 records missing moves as abstentions. Only submitted pairs score. A nonempty tied vote yields Defect. An empty vote records No Decision and awards zero without changing standings. Recovery still freezes time. The configured room maximum remains 3–32, default 20.
+
+The [roadmap](TODO.md) tracks [M3.5 acceptance planning](docs/pre-m4-architecture-review.md#m35-01-acceptance-map) before M4. Its [approved gameplay targets](docs/gameplay-rules.md) include selectable scoring modes. The [screen plan](docs/interface-navigation.md) separates live play from M4 private analysis and group reports. Groups of 20–40 are an intended use case and 60 is a performance target. Current capacity has not increased.
+
+See the [project specification](PROJECT_SPEC.md) for scope and the [architecture review](docs/pre-m4-architecture-review.md) for the approved D01–D15 design and separate implementation dependencies.
 
 ## Requirements
 

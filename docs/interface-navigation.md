@@ -1,0 +1,32 @@
+# Screen navigation and report boundaries
+
+**Approved target.** M3.5 covers the live match screens. M4 covers private analysis and facilitator reporting. M3.5 acceptance mapping is complete. Screen implementation and M4 remain unstarted. See the [roadmap](../TODO.md) and [gameplay rules](gameplay-rules.md).
+
+## Screen responsibilities
+
+| Screen | Player task and information |
+| --- | --- |
+| Home | Choose Create Room, Join Room or Personal Analysis. |
+| Create Room | Configure the hosted match, including rounds, timer, scoring mode and existing room settings. |
+| Join Room | Supply display name and room code, resolve joining errors and enter the lobby. |
+| Lobby | Review roster, readiness and settings. Preserve host controls, countdown, leave and recovery. |
+| Active Game | Follow round progress and time, submit or revise a decision, and view the current-match leaderboard. |
+| Match Completion | Review final results and retain the existing host-controlled return to the lobby for another match. Distinguish aborted results from completed outcomes. |
+| Personal Analysis | Review the player's own private statistics and match history, separate from live standings. |
+| Facilitator/group report | Review group results separately from personal analysis. Include No Decision rounds. Access and report detail require D14–D15. |
+
+## Active Game host controls
+
+When every participant has submitted, show the host **“All players have voted”** and enable early closure. The host can close the round or leave the timer running. Choices remain editable until closure. This message gives no vote breakdown. D07 governs visibility of individual submission progress.
+
+## Navigation and reveal
+
+Home leads through either Create Room or Join Room to Lobby. The shared countdown leads to Active Game. Each round closes into a brief leaderboard view within Active Game. Show the finalized decisions, round points and updated cumulative scores. Keep lifetime statistics and previous matches off this leaderboard. Continue to the next round or Match Completion without a separate round-results screen. Preserve access to completed round history.
+
+Personal Analysis is a separate destination from Home. A player's room role alone establishes no entitlement to private analysis. Apply D14–D15 to report access and visible fields. Existing AI, settings, profile, achievement and broader leaderboard plans retain their later scope. Their placement is outside this screen map.
+
+## Continuity
+
+M3 currently renders forms, waiting room, play and results in the lobby document. The target separates those screens while preserving session identity, server state, connection feedback and private recovery credentials. Navigation must not act as an implicit leave, resubmit a choice, change a deadline or expose another player's data. On recovery, use the authoritative room and match snapshots to restore the appropriate screen even if the round changed.
+
+Use [D11–D12](pre-m4-architecture-review.md#decision-register) for progression and unlimited matches. The earlier five-second example does not establish the approved timing. A single document with a shared Socket.IO connection was an implementation suggestion.

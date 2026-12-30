@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here.
 
+## M3.5-04 — Abstentions and No Decision
+
+- Missing moves now abstain. Completed history shows vote counts and outcomes. Nonempty ties yield Defect without changing individual moves. Empty rounds award zero, preserve standings and count toward match completion.
+- Pairwise scoring uses submitted pairs. History displays a dash for unavailable awards and distinguishes them from earned zeroes.
+
+## M3.5-03 — Editable choices and round closure
+
+- Players can change their own choice until the server closes the round. Private choice versions reject delayed retries. After everyone submits, the host can close early or leave a timed round running. Untimed rounds require host closure.
+- Updated [gameplay events](docs/m3-gameplay-contract.md) and engine, multiplayer and browser coverage. Timeout scoring and recovery rules remain unchanged.
+
+## M3.5 acceptance planning — 2026-12-30
+
+- Mapped D01–D15 to [acceptance cases](docs/pre-m4-architecture-review.md#m35-01-acceptance-map) for gameplay and later M4 coverage. No runtime changes.
+
+## Pre-M4 planning — 2026-12-30
+
+- Documented [target gameplay](docs/gameplay-rules.md), [screen navigation](docs/interface-navigation.md) and [open decisions](docs/pre-m4-architecture-review.md). Added unstarted M3.5 before M4 in the [roadmap](TODO.md). Existing runtime rules, limits and verification records are unchanged.
+- Subsequently recorded user approval of D01–D15 and ordered the M3.5 tasks. Separated design requirements from technical implementation dependencies.
+
 ## M3 multiplayer start — 2026-12-30
 
 - Allow the host to start with two connected, ready members. Larger matches still include the entire roster. The room capacity setting remains 3–32 with a default of 20.

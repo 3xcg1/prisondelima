@@ -80,7 +80,9 @@
             <button class="action-link" id="game-cooperate" type="button" disabled>Cooperate</button>
             <button class="action-link" id="game-defect" type="button" disabled>Defect</button>
           </div>
-          <p class="field-help">Your single hidden choice plays against every other player. At the turn deadline, a missing choice becomes Defect. A connection interruption pauses the match for up to 30 seconds. Leaving or recovery expiry ends the match for everyone.</p>
+          <p class="field-help">You can change your choice until the host closes the round or the timer expires. Missing choices count as abstentions. Only submitted pairs score. If nobody votes, everyone earns zero. A connection interruption pauses the match for up to 30 seconds. Leaving or recovery expiry ends the match for everyone.</p>
+          <p id="game-voted" role="status" hidden>All players have voted</p>
+          <button class="action-link" id="game-close" type="button" hidden>Close round</button>
           <button class="action-link" id="game-next" type="button" hidden>Next round</button>
           <button class="action-link" id="game-end" type="button" hidden>End match</button>
           <button class="action-link" id="game-return" type="button" hidden>Return to waiting room</button>
@@ -102,6 +104,7 @@
             <h3 id="game-history-title">Round history</h3>
             <label for="game-history-round">Completed round</label>
             <select id="game-history-round"></select>
+            <p id="game-vote-result" role="status"></p>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Selected round results">
               <table id="game-history"><thead><tr><th scope="col">Player</th><th scope="col">Move</th><th scope="col">Round points</th><th scope="col">Running total</th></tr></thead><tbody></tbody></table>
             </div>

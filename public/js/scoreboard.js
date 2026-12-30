@@ -19,10 +19,10 @@ export function formatMove(choice) {
 export function renderStandings(body, match, playerId) {
   body.replaceChildren();
   for (const player of [...match.players].sort((left, right) => left.rank - right.rank)) {
-    let status = player.submitted ? "Locked" : "Choosing";
+    let status = player.submitted ? "Submitted" : "Choosing";
     if (match.phase === "reveal") status = player.acknowledged ? "Ready for next round" : "Viewing reveal";
     if (["finished", "aborted"].includes(match.phase)) status = "Match ended";
-    if (match.phase === "paused") status = player.submitted ? "Locked · Paused" : "Paused";
+    if (match.phase === "paused") status = player.submitted ? "Submitted · Paused" : "Paused";
     appendTableRow(body, [player.rank, `${player.displayName}${player.playerId === playerId ? " (you)" : ""}`,
       status, player.score, player.roundsWon, player.roundsTied, player.roundsLost], player.playerId);
   }
@@ -37,20 +37,29 @@ export function renderSummary(body, match) {
   }
 }
 
-export function renderRoundHistory(body, pairBody, match, roundNumber, playerId) {
+export function renderRoundHistory(body, pairBody, match, roundNumber, playerId, result) {
   body.replaceChildren();
   pairBody.replaceChildren();
   const round = match.history.find((entry) => entry.round === roundNumber);
+  result.textContent = "";
   if (!round) return;
+  const { cooperate, defect, abstain } = round.votes;
+  const label = round.outcome === "no_decision" ? "No Decision" : formatMove(round.outcome);
+  const tie = cooperate > 0 && cooperate === defect ? " (tied vote)" : "";
+  result.textContent = `Vote: ${label}${tie} · Cooperate ${cooperate} · Defect ${defect} · Abstentions ${abstain}`;
   for (const player of match.players) {
-    const timedOut = round.timedOutPlayerIds.includes(player.playerId);
-    appendTableRow(body, [player.displayName, `${formatMove(round.choices[player.playerId])}${timedOut ? " (timeout)" : ""}`,
+    const opponentChoice = round.choices[player.playerId];
+    const move = opponentChoice ? formatMove(opponentChoice) : "Abstained";
+    appendTableRow(body, [player.displayName, move,
       round.points[player.playerId], round.totals[player.playerId]], player.playerId);
     if (player.playerId === playerId) continue;
     // The authoritative round total above comes from the server. This breakdown
     // explains the fixed payoff matrix using choices already publicly revealed.
     const ownChoice = round.choices[playerId];
-    const opponentChoice = round.choices[player.playerId];
+    if (!ownChoice || !opponentChoice) {
+      appendTableRow(pairBody, [player.displayName, move, null, null], player.playerId);
+      continue;
+    }
     const ownPoints = ownChoice === "cooperate" ? (opponentChoice === "cooperate" ? 3 : 0)
       : (opponentChoice === "cooperate" ? 5 : 1);
     const opponentPoints = opponentChoice === "cooperate" ? (ownChoice === "cooperate" ? 3 : 0)

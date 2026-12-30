@@ -64,14 +64,19 @@ function validateMatchPayload(payload, extraKeys) {
 }
 
 export function validateMatchChoice(payload) {
-  validateMatchPayload(payload, ["round", "choice"]);
+  const versioned = isPlainObject(payload) && Object.hasOwn(payload, "choiceVersion");
+  validateMatchPayload(payload, versioned ? ["round", "choice", "choiceVersion"] : ["round", "choice"]);
+  const choiceVersion = versioned ? payload.choiceVersion : 0;
+  if (!Number.isSafeInteger(choiceVersion) || choiceVersion < 0) {
+    throw new ValidationError("Invalid choice version.", "INVALID_CHOICE_VERSION");
+  }
   if (!["cooperate", "defect"].includes(payload.choice)) {
     throw new ValidationError("Choose cooperate or defect.", "INVALID_CHOICE");
   }
-  return { matchId: payload.matchId, round: payload.round, choice: payload.choice };
+  return { matchId: payload.matchId, round: payload.round, choice: payload.choice, choiceVersion };
 }
 
-export function validateMatchNext(payload) {
+export function validateMatchRound(payload) {
   validateMatchPayload(payload, ["round"]);
   return { matchId: payload.matchId, round: payload.round };
 }

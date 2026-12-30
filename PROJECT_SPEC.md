@@ -190,8 +190,30 @@ project/
 
         game.db
 
+## Gameplay direction before M4
+
+This section governs future gameplay and navigation. The original flow, page layout, controls and scoring descriptions below preserve earlier design context and M3 behaviour where implemented. They do not override these targets. Original milestone acceptance criteria remain attached to their milestones. See the [roadmap](TODO.md).
+
+- **Implemented and locally verified.** The [M3 contract](docs/m3-gameplay-contract.md) and [verification record](docs/milestone-3-verification.md) cover one shared all-pairs match, locked moves, timeout Defect, paused recovery and acknowledgement-based progression. Online acceptance remains pending.
+- **Approved target, implementation underway.** M3.5-03 supersedes the M3 choice lock and automatic reveal on full participation. M3.5-04 replaces automatic timeout Defect with abstentions, nonempty voting ties resolving to Defect and whole-round No Decision. See the [current event contract](docs/m3-gameplay-contract.md). Follow the [gameplay rules](docs/gameplay-rules.md) and [screen responsibilities](docs/interface-navigation.md) for M3.5 and later planning. Existing functionality remains until separately approved implementation.
+- **D01–D15 APPROVED.** The [decision register](docs/pre-m4-architecture-review.md#decision-register) records the design requirements. The [roadmap](TODO.md) tracks implementation dependencies and acceptance criteria separately.
+
+### Approved gameplay target
+
+Keep one shared room and one roster across all rounds. Only the host starts from waiting with at least two connected ready players. The host chooses the number of rounds and selects individual pairwise, collective group or hybrid scoring. Preserve the existing payoff matrix for fully submitted individual play. Collective voting does not establish collective payoffs or hybrid weights.
+
+Design for 2–8 social players and 20–40 team-building participants, including intermediate sizes. Company team-building does not require competing teams. D01 governs grouping within the shared room. A configurable maximum of 60 is subject to performance testing. Current configuration remains 3–32 with a default maximum of 20.
+
+Players can revise Cooperate or Defect until closure. The server keeps the latest accepted choice, hides choices from others and hides vote totals until closing. When every participant has submitted, the host sees “All players have voted” and may close early or let the timer run to the original deadline. The indication does not lock choices. D07 governs visibility of individual submission progress. Lock and reveal all final submissions together. Preserve the accepted choice and deadline across reconnects. Restore the current round with editing while open and locked results after closure.
+
+Missing moves are abstentions excluded from submitted totals. A nonempty tied vote means Defect. If nobody submits in the whole round, record No Decision in history and reports, award zero points to all, preserve standings and count the round toward completion. D06 governs the distinct case of one silent team while another submits.
+
+### Approved screen target
+
+Home offers Create Room, Join Room and Personal Analysis. Separate host configuration and joining from the Lobby roster, readiness and host controls. Active Game combines decisions, round progress and the current-match leaderboard. Use that leaderboard briefly for round points and updated cumulative scores, with no separate round-results screen. Match Completion presents final results. Keep private Personal Analysis and history separate from facilitator/group reporting. Preserve state and recovery across screens.
+
 ====================================================
-GAME FLOW
+GAME FLOW — ORIGINAL DESIGN CONTEXT
 ====================================================
 
 HOME
@@ -276,7 +298,7 @@ Return to Lobby or Play Again
 
 
 ====================================================
-GAME STATES
+GAME STATES — IMPLEMENTED M3 BASELINE
 ====================================================
 
 
@@ -288,14 +310,14 @@ Temporary disconnection pauses the entire match and remaining turn time for reco
 
 The in-match leaderboard includes every participant, with equal scores sharing competition rank. A unique round-score leader records a round win, shared leaders record a round tie, and lower scorers record a round loss. Rates and streaks describe completed resolved moves, including disclosed timeout defaults.
 
-M3 incrementally presents gameplay inside the existing lobby page using separate game and scoreboard modules. This preserves one Socket.IO connection and its private tab-scoped recovery credential. The target game.html page can be introduced through a later approved navigation change.
+M3 incrementally presents gameplay inside the existing lobby page using separate game and scoreboard modules. This preserves one Socket.IO connection and its private tab-scoped recovery credential. The earlier game.html layout is illustrative. Screen routing remains a future architecture decision.
 
 Render staging preparation is authorized during M3. Service creation, deployment and spending require separate approval. The coordinator may make reviewed local commits. GitHub pushes are performed exclusively by the user.
 
 
 
 ====================================================
-MATCH SETTINGS
+MATCH SETTINGS — M3 BASELINE
 ====================================================
 
 Host chooses:
@@ -785,8 +807,16 @@ Stop.
 Wait for approval.
 
 ====================================================
+MILESTONE 3.5 — GAMEPLAY REFINEMENT AND SCREEN NAVIGATION
+====================================================
+
+Acceptance mapping and editable round closure are implemented. Preserve M3 acceptance evidence. Trace affected rules to the approved decision text. Verify revised gameplay, recovery, screen transitions and capacity against the [future acceptance plan](docs/pre-m4-architecture-review.md#future-acceptance-plan). Record tested limits and outstanding risks. Stop for review before M4.
+
+====================================================
 MILESTONE 4
 ====================================================
+
+Unstarted. After M3.5 and separate approval, extend the original scope with private Personal Analysis, scoring-version-aware history, abstention-aware metrics and separate facilitator/group reporting. Apply D13–D15 and storage requirements before persistence design. Include No Decision in history and reports, and verify access boundaries.
 
 Implement player profiles.
 
@@ -825,6 +855,8 @@ MILESTONE 5
 ====================================================
 
 Objectives
+
+Align AI decisions and statistics with the finalized gameplay and disclosure rules.
 
 Build a modular AI framework that supports multiple AI strategies without modifying the game engine.
 
@@ -869,6 +901,8 @@ Wait for approval.
 ====================================================
 MILESTONE 6
 ====================================================
+Retain release-scale capacity, privacy and screen accessibility checks after earlier M3.5 testing.
+
 UI polish.
 
 Animations.

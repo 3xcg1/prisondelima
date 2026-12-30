@@ -60,6 +60,7 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
       longestCooperationStreak: 0, longestDefectionStreak: 0,
     })),
     choices: new Map(),
+    choiceVersions: new Map(),
     acknowledged: new Set(),
     history: [],
     deadline: null,
@@ -72,13 +73,19 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
 }
 
 function roundPoints(match) {
-  const points = Object.fromEntries(match.players.map(({ playerId }) => [playerId, 0]));
+  // An unplayed pair has no payoff. A wholly empty round explicitly awards zero.
+  const points = Object.fromEntries(match.players.map(({ playerId }) => {
+    const hasPair = match.choices.size >= 2 && match.choices.has(playerId);
+    return [playerId, hasPair || match.choices.size === 0 ? 0 : null];
+  }));
   for (let first = 0; first < match.players.length; first += 1) {
     const firstId = match.players[first].playerId;
     const firstChoice = match.choices.get(firstId);
+    if (!firstChoice) continue;
     for (let second = first + 1; second < match.players.length; second += 1) {
       const secondId = match.players[second].playerId;
       const secondChoice = match.choices.get(secondId);
+      if (!secondChoice) continue;
       if (firstChoice === secondChoice) {
         const payoff = firstChoice === "cooperate" ? 3 : 1;
         points[firstId] += payoff;
@@ -93,16 +100,29 @@ function roundPoints(match) {
   return points;
 }
 
-function resolveRound(match, timedOutPlayerIds = []) {
+function resolveRound(match) {
+  const submitted = match.choices.size;
+  const cooperate = [...match.choices.values()].filter(choice => choice === "cooperate").length;
+  const defect = submitted - cooperate;
+  const outcome = submitted === 0 ? "no_decision" : cooperate > defect ? "cooperate" : "defect";
   const points = roundPoints(match);
-  const highestScore = Math.max(...Object.values(points));
-  const leaderCount = Object.values(points).filter((score) => score === highestScore).length;
+  const scores = Object.values(points).filter(Number.isFinite);
+  const highestScore = Math.max(...scores);
+  const leaderCount = scores.filter(score => score === highestScore).length;
+  const timedOutPlayerIds = [];
   for (const player of match.players) {
     const choice = match.choices.get(player.playerId);
-    player.score += points[player.playerId];
-    if (points[player.playerId] < highestScore) player.roundsLost += 1;
-    else if (leaderCount === 1) player.roundsWon += 1;
-    else player.roundsTied += 1;
+    if (!choice) {
+      timedOutPlayerIds.push(player.playerId);
+      continue;
+    }
+    const award = points[player.playerId];
+    if (award !== null) {
+      player.score += award;
+      if (award < highestScore) player.roundsLost += 1;
+      else if (leaderCount === 1) player.roundsWon += 1;
+      else player.roundsTied += 1;
+    }
     if (choice === "cooperate") {
       player.cooperateCount += 1;
       player.cooperationStreak += 1;
@@ -117,8 +137,10 @@ function resolveRound(match, timedOutPlayerIds = []) {
   }
   match.history.push({
     round: match.round,
+    outcome,
+    votes: { cooperate, defect, abstain: timedOutPlayerIds.length },
     choices: Object.fromEntries(match.choices),
-    timedOutPlayerIds: [...timedOutPlayerIds],
+    timedOutPlayerIds,
     points,
     totals: Object.fromEntries(match.players.map(({ playerId, score }) => [playerId, score])),
   });
@@ -127,8 +149,8 @@ function resolveRound(match, timedOutPlayerIds = []) {
   match.revision += 1;
 }
 
-/** Lock one player's choice. Only the final required submission reveals the round. */
-export function submitChoice(match, playerId, { round, choice }, now = Date.now()) {
+/** Compare against the sender’s version so a delayed retry cannot replace a later edit. */
+export function submitChoice(match, playerId, { round, choice, choiceVersion = 0 }, now = Date.now()) {
   requireTime(now);
   requirePlayer(match, playerId);
   requireRound(match, round);
@@ -137,25 +159,35 @@ export function submitChoice(match, playerId, { round, choice }, now = Date.now(
   if (match.deadline !== null && now >= match.deadline) {
     throw new ValidationError("The turn deadline has passed.", "TURN_EXPIRED");
   }
-  if (match.choices.has(playerId)) throw new ValidationError("Your choice is already locked.", "CHOICE_LOCKED");
+  if (choiceVersion !== (match.choiceVersions.get(playerId) ?? 0)) {
+    throw new ValidationError("Your choice has changed. Check your current selection.", "STALE_CHOICE");
+  }
   match.choices.set(playerId, choice);
+  match.choiceVersions.set(playerId, choiceVersion + 1);
   match.revision += 1;
-  if (match.choices.size === match.players.length) resolveRound(match);
   return match;
 }
 
-/** Apply the disclosed timeout choice once. Early and stale callbacks cannot change state. */
+/** The room service authorizes the host before this transition. */
+export function closeRound(match, { round }, now = Date.now()) {
+  requireTime(now);
+  requireRound(match, round);
+  requirePhase(match, "choosing");
+  if (match.deadline !== null && now >= match.deadline) {
+    throw new ValidationError("The turn deadline has passed.", "TURN_EXPIRED");
+  }
+  if (match.choices.size !== match.players.length) {
+    throw new ValidationError("Wait until all players have voted.", "VOTES_INCOMPLETE");
+  }
+  resolveRound(match);
+  return match;
+}
+
+/** Resolve the accepted submissions without manufacturing votes on expiry. */
 export function expireTurn(match, now = Date.now()) {
   requireTime(now);
   if (match.phase !== "choosing" || match.deadline === null || now < match.deadline) return match;
-  const timedOutPlayerIds = [];
-  for (const { playerId } of match.players) {
-    if (!match.choices.has(playerId)) {
-      match.choices.set(playerId, "defect");
-      timedOutPlayerIds.push(playerId);
-    }
-  }
-  resolveRound(match, timedOutPlayerIds);
+  resolveRound(match);
   return match;
 }
 
@@ -174,6 +206,7 @@ export function acknowledgeRound(match, playerId, { round }, now = Date.now()) {
     match.round += 1;
     match.phase = "choosing";
     match.choices.clear();
+    match.choiceVersions.clear();
     match.acknowledged.clear();
     match.deadline = match.settings.turnTimerSeconds === null ? null : now + match.settings.turnTimerSeconds * 1000;
   }
@@ -282,11 +315,14 @@ function projectMatch(match, playerId, { historyOffset = 0 } = {}, ranks) {
       longestCooperationStreak: player.longestCooperationStreak,
       longestDefectionStreak: player.longestDefectionStreak,
     })),
+    ownChoiceVersion: match.choiceVersions.get(playerId) ?? 0,
     ownChoice: match.choices.get(playerId) ?? null,
     historyOffset,
     completedRounds,
     history: match.history.slice(historyOffset).map((entry) => ({
       round: entry.round,
+      outcome: entry.outcome,
+      votes: { ...entry.votes },
       choices: { ...entry.choices },
       timedOutPlayerIds: [...entry.timedOutPlayerIds],
       points: { ...entry.points },

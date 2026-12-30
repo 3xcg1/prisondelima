@@ -67,7 +67,11 @@ test("20 WebSocket players share two reveals, return to waiting and close the ro
           match.ownChoice === (i === 19 ? null : choices[i]) && !("choices" in match) &&
           match.players.every(p => !("choice" in p) && !("ownChoice" in p)));
         const revealed = phase(round === 1 ? "reveal" : "finished", round);
+        const full = receive(host, "match:state", ({ match }) => match.round === round &&
+          match.phase === "choosing" && match.players.every(p => p.submitted));
         choose(19);
+        await full;
+        host.emit("match:close", { matchId, round });
         const views = await revealed;
         const first = views[0].match;
         const consistent = views.every(({ match }) => match.matchId === matchId &&

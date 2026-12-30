@@ -8,6 +8,8 @@ export function bindGame(socket) {
   const notice = find("#game-notice");
   const cooperate = find("#game-cooperate");
   const defect = find("#game-defect");
+  const closeRound = find("#game-close");
+  const voted = find("#game-voted");
   const next = find("#game-next");
   const end = find("#game-end");
   const back = find("#game-return");
@@ -39,7 +41,7 @@ export function bindGame(socket) {
   };
 
   const renderHistory = () => {
-    renderRoundHistory(find("#game-history tbody"), find("#game-pairs"), match, selectedRound, playerId);
+    renderRoundHistory(find("#game-history tbody"), find("#game-pairs"), match, selectedRound, playerId, find("#game-vote-result"));
   };
 
   const render = () => {
@@ -53,9 +55,13 @@ export function bindGame(socket) {
     panel.hidden = false;
     if (opening) panel.focus();
     const unavailable = !socket.connected || recovering || pending !== null;
-    const choosing = match.phase === "choosing" && !ownPlayer().submitted;
-    cooperate.disabled = unavailable || !choosing;
-    defect.disabled = unavailable || !choosing;
+    const choosing = match.phase === "choosing";
+    const allVoted = choosing && match.players.every((player) => player.submitted);
+    voted.hidden = !isHost() || !allVoted;
+    closeRound.hidden = !isHost() || !choosing;
+    closeRound.disabled = unavailable || !allVoted;
+    cooperate.disabled = unavailable || !choosing || match.ownChoice === "cooperate";
+    defect.disabled = unavailable || !choosing || match.ownChoice === "defect";
     next.hidden = match.phase !== "reveal";
     next.disabled = unavailable || ownPlayer().acknowledged;
     next.textContent = ownPlayer().acknowledged ? "Waiting for all players" : "Next round";
@@ -69,23 +75,33 @@ export function bindGame(socket) {
     progress.hidden = total === null;
     progress.max = total || 1;
     progress.value = match.history.length;
-    if (!socket.connected || recovering) notice.textContent = "Connection interrupted. Restoring your match and locked choice…";
+    if (!socket.connected || recovering) notice.textContent = "Connection interrupted. Restoring your match and latest choice…";
     else if (feedback) notice.textContent = feedback;
     else if (match.phase === "paused") notice.textContent = "Match paused. Waiting for all disconnected players to return within 30 seconds.";
     else if (match.phase === "choosing") notice.textContent = ownPlayer().submitted
-      ? `You have locked your choice (${formatMove(match.ownChoice)}). Waiting for all players.`
+      ? `Current choice: ${formatMove(match.ownChoice)}. You can change it until the round closes.`
       : "Choose Cooperate or Defect. Your choice stays hidden until this round is resolved.";
     else if (match.phase === "reveal") notice.textContent = "All choices revealed. Review the scores, then select Next round. Every player must continue.";
     else if (match.phase === "finished") notice.textContent = "Match finished. Final results are shown below.";
     else notice.textContent = `Match ended before completion. ${match.reason || "A player left or could not reconnect."}`;
+    if (["reveal", "finished"].includes(match.phase) && match.history.at(-1)?.outcome === "no_decision") {
+      notice.textContent = "No Decision. Scores unchanged. " + notice.textContent;
+    }
     renderStandings(find("#game-standings tbody"), match, playerId);
     find("#game-summary").hidden = !terminal();
     if (terminal()) {
       renderSummary(find("#game-statistics"), match);
       const leaders = match.players.filter((player) => player.rank === 1).map((player) => player.displayName);
-      find("#game-result").textContent = match.phase === "aborted"
-        ? "These are standings from completed rounds of an interrupted match. The host can return everyone to the waiting room."
-        : `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${isHost() ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
+      const result = find("#game-result");
+      if (match.phase === "aborted") {
+        result.textContent = "These are standings from completed rounds of an interrupted match. The host can return everyone to the waiting room.";
+      } else if (match.history.every(round => round.outcome === "no_decision")) {
+        result.textContent = "No Decision. Nobody submitted a choice in this match.";
+      } else if (!match.history.some(round => round.votes.cooperate + round.votes.defect >= 2)) {
+        result.textContent = "No pairwise scores. Fewer than two players submitted in each round.";
+      } else {
+        result.textContent = `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${isHost() ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
+      }
     }
     find("#game-history-section").hidden = match.history.length === 0;
     // Completed rounds are sequential. A fresh page also fills the entire recovered history here.
@@ -111,10 +127,13 @@ export function bindGame(socket) {
   };
 
   cooperate.addEventListener("click", () => {
-    if (!cooperate.disabled) request("match:choose", { round: match.round, choice: "cooperate" }, "Locking your choice…");
+    if (!cooperate.disabled) request("match:choose", { round: match.round, choiceVersion: match.ownChoiceVersion, choice: "cooperate" }, "Saving your choice…");
   });
   defect.addEventListener("click", () => {
-    if (!defect.disabled) request("match:choose", { round: match.round, choice: "defect" }, "Locking your choice…");
+    if (!defect.disabled) request("match:choose", { round: match.round, choiceVersion: match.ownChoiceVersion, choice: "defect" }, "Saving your choice…");
+  });
+  closeRound.addEventListener("click", () => {
+    if (!closeRound.disabled && !closeRound.hidden) request("match:close", { round: match.round }, "Closing round…");
   });
   next.addEventListener("click", () => {
     if (!next.disabled) request("match:next", { round: match.round }, "Confirming that you are ready for the next round…");
@@ -157,7 +176,7 @@ export function bindGame(socket) {
     if (newMatch || history.length !== previousLength) selectedRound = history.at(-1)?.round ?? null;
     const ownSnapshot = snapshot.players.find((player) => player.playerId === playerId);
     const phaseChanged = snapshot.round !== pendingRound || snapshot.phase !== pendingPhase;
-    const acknowledged = (pending === "match:choose" && ownSnapshot.submitted) ||
+    const acknowledged = (pending === "match:choose" && snapshot.ownChoiceVersion > match.ownChoiceVersion) ||
       (pending === "match:next" && ownSnapshot.acknowledged) ||
       (pending === "match:end" && ["finished", "aborted"].includes(snapshot.phase));
     if (!pending || phaseChanged || acknowledged) {

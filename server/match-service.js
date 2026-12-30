@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { ValidationError } from "./errors.js";
 import {
-  createMatch, submitChoice, expireTurn, acknowledgeRound, pauseMatch,
+  createMatch, submitChoice, closeRound, expireTurn, acknowledgeRound, pauseMatch,
   resumeMatch, abortMatch, endMatch, createPublishSerializer,
 } from "./gameEngine.js";
 import { requireRoomHost, returnRoomToWaiting } from "./room-service.js";
 import { serializePublicRoom } from "./room-model.js";
 import {
-  registerValidatedHandler, validateMatchChoice, validateMatchNext, validateMatchIdentity,
+  registerValidatedHandler, validateMatchChoice, validateMatchRound, validateMatchIdentity,
 } from "./validation.js";
 
 /** Coordinate engine state with transport. Hidden state is projected per member. */
@@ -98,22 +98,35 @@ export function createMatchController(io, logger, registry) {
     return { room, player, match: room.match };
   }
 
+  // Use one server timestamp for admission and mutation, even if the timer is delayed.
+  function checkDeadline(room) {
+    const { match } = room;
+    const now = Date.now();
+    if (match.phase === "choosing" && match.deadline !== null && now >= match.deadline) {
+      expireTurn(match, now);
+      clearTurnTimer(room.code);
+      publish(room);
+      throw new ValidationError("The turn deadline has passed.", "TURN_EXPIRED");
+    }
+    return now;
+  }
+
   function register(socket) {
     registerValidatedHandler(socket, "match:choose", validateMatchChoice, (payload) => {
       const { room, player, match } = memberMatch(socket, payload.matchId);
-      // A delayed callback cannot extend a deadline. Resolve before rejecting a late move.
-      if (match.phase === "choosing" && match.deadline !== null && Date.now() >= match.deadline) {
-        expireTurn(match);
-        publish(room);
-        scheduleTurn(room);
-        throw new ValidationError("The turn deadline has passed.", "TURN_EXPIRED");
-      }
-      submitChoice(match, player.playerId, payload);
+      submitChoice(match, player.playerId, payload, checkDeadline(room));
       publish(room);
-      scheduleTurn(room);
     }, logger);
 
-    registerValidatedHandler(socket, "match:next", validateMatchNext, (payload) => {
+    registerValidatedHandler(socket, "match:close", validateMatchRound, (payload) => {
+      const { room, match } = memberMatch(socket, payload.matchId);
+      requireRoomHost(registry, socket.id);
+      closeRound(match, payload, checkDeadline(room));
+      clearTurnTimer(room.code);
+      publish(room);
+    }, logger);
+
+    registerValidatedHandler(socket, "match:next", validateMatchRound, (payload) => {
       const { room, player, match } = memberMatch(socket, payload.matchId);
       acknowledgeRound(match, player.playerId, payload);
       publish(room);

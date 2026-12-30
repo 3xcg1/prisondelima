@@ -4,8 +4,19 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ## Current status
 
-- **Estimated implementation progress:** approximately 47% using equal milestone/task weights. M1/M2 form the protected baseline. M3 core implementation is locally verified with final online acceptance pending. M4–M6 remain unstarted.
-- **Current authorization:** The user approved M3 Option C implementation and early Render Free staging preparation. All room members actively participate in one shared all-pairs match. Service creation, deployment and charges require separate approval. Only the user performs GitHub pushes.
+- **Historical progress before M3.5 was added:** approximately 47% using equal milestone/task weights. M1/M2 form the protected baseline. M3 core implementation is locally verified with final online acceptance pending. M3.5 implementation is underway. M4–M6 remain unstarted. For the expanded scope, report completed numbered tasks by phase. Exclude acceptance sublists and technical debt from task counts. The old percentage is not an estimate for the expanded scope.
+- **M3 authorization:** The user approved M3 Option C implementation and early Render Free staging preparation. All room members actively participate in one shared all-pairs match. Service creation, deployment and charges require separate approval. Only the user performs GitHub pushes.
+- **M3.5 progress.** The [specification](PROJECT_SPEC.md) adds M3.5 between M3 and M4. M3.5-03 proceeded independently of M3.5-02 on user authorization. Existing completed tasks describe the verified baseline. [D01–D15](docs/pre-m4-architecture-review.md#decision-register) are APPROVED.
+
+| Phase | Numbered tasks completed | Acceptance status |
+| --- | ---: | --- |
+| M1 | 15/15 | Complete |
+| M2 | 16/16 | Scoped acceptance verified, user sign-off pending |
+| M3 | 11/13 | Core locally verified, online acceptance and final review pending |
+| M3.5 | 3/12 | Vote outcomes implemented, scoring contract in progress |
+| M4 | 0/15 | Unstarted |
+| M5 | 0/13 | Unstarted |
+| M6 | 0/13 | Unstarted |
 
 ## Milestone 1 — Application foundation (100% complete)
 
@@ -109,11 +120,30 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [ ] Complete online 2/3/20-player, independent-device/network, restart, cleanup and manual acceptance. Record exact human versus automated coverage.
 - [ ] Close M3 only after final acceptance. M3-12 and M3-13 remain open for online evidence and the final completion review. Their automated/local review portions are recorded in `docs/milestone-3-verification.md`.
 
-## Milestone 4 — Profiles, statistics, and achievements (0% complete)
+## Milestone 3.5 — Gameplay refinement and screen navigation (3/12 complete, 25%)
+
+M3.5-01 proceeded on user instruction while M3 online acceptance remains pending. This does not close M3. Use the [gameplay rules](docs/gameplay-rules.md), [screen plan](docs/interface-navigation.md) and [acceptance plan](docs/pre-m4-architecture-review.md#future-acceptance-plan). Follow the proposed order below. Dependencies use the M3.5 task suffix. Each task includes its acceptance criteria.
+
+- [x] **M3.5-01** [Mapped D01–D15](docs/pre-m4-architecture-review.md#m35-01-acceptance-map) to scenarios, server events, recipient projections and client controls. D14–D15 are assigned to M4. Runtime verification remains with the implementing tasks.
+- [ ] **M3.5-02** *(Requires 01)* Map D01–D06 and D13 to scoring inputs, outputs and expected totals. Check full participation against the existing pairwise matrix and partial participation against the approved examples. [Contract and worked cases](docs/gameplay-rules.md#m35-02-scoring-contract) cover full pairwise scores, submitted votes, unavailable components and No Decision. Numerical checks for collective distribution, hybrid scaling and fallback, partial awards and silent groups remain incomplete.
+- [x] **M3.5-03** *(Requires 01)* [Editable submissions and authoritative closure](docs/m3-gameplay-contract.md). The host sees “All players have voted” after full participation and can close or wait. Private choice versions prevent stale retries. Server closure and expiry resolve once. Existing participation flags, timeout scoring and recovery pause are retained.
+- [x] **M3.5-04** [Abstentions, voting ties and No Decision](docs/m3-gameplay-contract.md). Verified zero awards, unchanged standings and completed history through the final round. Proceeded on user instruction with M3.5-02 partial. Only submitted pairs score in the current engine.
+- [ ] **M3.5-05** *(Requires 03, 04)* Preserve original deadlines and recover the correct round, choice and results across disconnects under D09–D10.
+- [ ] **M3.5-06** *(Requires 02, 04, 05)* Provide host selection of all three scoring modes. Reject unauthorized changes and verify consistent settings and totals on all clients against approved examples.
+- [ ] **M3.5-07** *(Requires 05, 06)* Show round points and cumulative scores in the leaderboard. Verify approved progression for finite and unlimited matches under D11–D12.
+- [ ] **M3.5-08** *(Requires 05, 07)* Preserve session identity, authoritative state and recovery across navigation and refresh.
+- [ ] **M3.5-09** *(Requires 06, 08)* Separate Home, Create Room, Join Room and Lobby. Verify permissions, readiness, countdown and leave.
+- [ ] **M3.5-10** *(Requires 07, 08, 09)* Separate Active Game and Match Completion. Verify history, mobile controls, aborted results and rematch.
+- [ ] **M3.5-11** *(Requires 10)* Evaluate 2, 8, 20, 32, 40 and 60 participants in stages. Record latency, traffic, memory and recovery against documented thresholds. Keep 40 and 60 as targets until capacity changes and tests are authorized.
+- [ ] **M3.5-12** *(Requires 01–11)* Review regressions, disclosure, performance, error handling, logs and documentation. Record automated and browser results, measured limits and remaining risks. Stop for approval before M4.
+
+## Milestone 4 — Identity, profiles, statistics, Personal Analysis and reporting (unstarted)
+
+M3.5 completion and separate approval precede M4. Apply D13–D15 to persistence design. Review durable storage, migration, backup and recovery before introducing a database. Retain avatars, behaviour analysis, badges and achievements.
 
 ### Persistence and profile UX
 
-- [ ] **M4-01: Design SQLite schema and migration strategy.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-12. Definition of Done: schema covers profiles, match summaries, rounds, achievements, versions, indexes, and rollback/backup guidance.
+- [ ] **M4-01: Design SQLite schema and migration strategy.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M3-12, M3.5-12. Definition of Done: schema covers profiles, match summaries, rounds, achievements, versions, indexes, and rollback/backup guidance.
 - [ ] **M4-02: Implement database connection, migration, and error boundary.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M4-01, M1-06. Definition of Done: startup applies migrations safely, errors are logged, and database files are excluded from Git.
 - [ ] **M4-03: Create profile identity and nickname validation.** Priority: High. Risk Level: High. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-02. Definition of Done: nickname length/character rules are server enforced and a stable profile identifier is used.
 - [ ] **M4-04: Add avatar selection with safe asset constraints.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M4-03. Definition of Done: allowed avatars render safely; arbitrary remote upload/URL injection is rejected unless a separate upload design is approved.
@@ -127,12 +157,22 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [ ] **M4-09: Implement achievement definitions and idempotent unlock tracking.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-06, M4-07. Definition of Done: each unlock condition is tested; an achievement cannot be awarded twice.
 - [ ] **M4-10: Build statistics, history, and achievement views.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-07 through M4-09. Definition of Done: empty, loading, error, and populated states are accessible and match persisted data.
 
+### Personal Analysis and facilitator reporting
+
+- [ ] **M4-13** Preserve scoring version, settings, final decisions, abstentions, No Decision and reproducible outcomes in history. Verify mode and room-size comparisons against approved metrics.
+- [ ] **M4-14** Provide private Personal Analysis and history from Home. Verify identity and deny cross-player access.
+- [ ] **M4-15** Provide a separate facilitator/group report including No Decision. Verify access, visibility and retention against D14–D15.
+
 ### Quality and documentation
+
+Include M4-13 through M4-15 in the following acceptance and review tasks.
 
 - [ ] **M4-11: Test persistence, privacy, and data edge cases.** Priority: High. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M4-01 through M4-10. Definition of Done: tests cover migrations, duplicate writes, missing profiles, corrupt/local storage data, and unauthorized profile access.
 - [ ] **M4-12: Review database performance, security, refactoring, and documentation.** Priority: Medium. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M4-11. Definition of Done: indexed queries are profiled, sensitive data policy is documented, and README/TODO/CHANGELOG are current.
 
 ## Milestone 5 — AI opponents (0% complete)
+
+Apply the approved submission, disclosure, abstention and scoring contracts to strategy tests and simulation statistics.
 
 ### AI framework and strategies
 
@@ -168,10 +208,12 @@ This roadmap supersedes the former planning brief while preserving its requireme
 
 ### Performance, security, deployment, and release
 
+Repeat M3.5 capacity and navigation checks under release conditions. Include M4 report privacy and screen accessibility. Use measured limits for release claims.
+
 - [ ] **M6-09: Profile and optimise browser rendering and Socket.IO traffic.** Priority: High. Risk Level: Medium. Difficulty: Hard. Estimated Time: Half day. Dependencies: M6-01, M3-13. Definition of Done: measured page/render/event baseline exists and avoidable reflows, redundant events, and oversized payloads are removed.
 - [ ] **M6-10: Complete production security review.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Half day. Dependencies: M1-06, M4-12, M5-13. Definition of Done: origin policy, headers, rate/abuse controls, dependency audit, error leakage, and data handling have documented mitigations.
 - [ ] **M6-11: Add deployment configuration for Render Free Tier.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: 2 hours. Dependencies: M6-09, M6-10. Definition of Done: build/start settings, environment variables, health check, persistent-data limitations, and rollback procedure are documented and tested.
-- [ ] **M6-12: Run cross-browser, device, load, and release acceptance testing.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M6-01 through M6-11. Definition of Done: supported-browser/device matrix, 2–20-player shared matches, reconnects, AI, profiles, accessibility, and production smoke tests pass.
+- [ ] **M6-12: Run cross-browser, device, load, and release acceptance testing.** Priority: Critical. Risk Level: High. Difficulty: Hard. Estimated Time: Full day. Dependencies: M6-01 through M6-11. Definition of Done: supported-browser/device matrix, shared matches across the verified release capacity range including 2–20 players, reconnects, AI, profiles, accessibility, and production smoke tests pass.
 - [ ] **M6-13: Complete final refactoring, operational documentation, and release notes.** Priority: High. Risk Level: Medium. Difficulty: Medium. Estimated Time: Half day. Dependencies: M6-12. Definition of Done: no known critical bugs remain; README, deployment/operations guide, TODO, and CHANGELOG are finalised.
 
 ## Technical debt and audit findings

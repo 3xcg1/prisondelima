@@ -102,6 +102,13 @@ function choose(player, choice, round = player.latest.round) {
   player.socket.emit("match:choose", { matchId: player.latest.matchId, round, choice });
 }
 
+async function closeWhenReady(host) {
+  const ready = (match) => match.phase === "choosing" && match.players.every((p) => p.submitted);
+  if (!ready(host.latest)) await event(host.socket, "match:state", ({ match }) => ready(match));
+  const { matchId, round } = host.latest;
+  host.socket.emit("match:close", { matchId, round });
+}
+
 async function rejected(player, name, payload) {
   const failure = event(player.socket, "app:error");
   player.socket.emit(name, payload);
@@ -112,12 +119,38 @@ async function rejected(player, name, payload) {
   return error;
 }
 
+test("only the host can close a fully submitted round and reveal the latest private edits once", async (t) => {
+  const { players: [host, guest] } = await matchRoom(t, 2);
+  const request = { matchId: host.latest.matchId, round: 1 };
+  assert.equal((await rejected(host, "match:close", request)).code, "VOTES_INCOMPLETE");
+  await rejected(host, "match:close", { ...request, score: 1 });
+  await rejected(host, "match:choose", { ...request, choice: "defect", choiceVersion: -1 });
+  const ready = event(host.socket, "match:state", ({ match }) => match.players.every(p => p.submitted));
+  choose(host, "cooperate");
+  choose(guest, "cooperate");
+  assert.equal((await ready).match.phase, "choosing");
+  assert.equal((await rejected(guest, "match:close", request)).code, "FORBIDDEN");
+  const edited = event(guest.socket, "match:state", ({ match }) => match.ownChoiceVersion === 2);
+  guest.socket.emit("match:choose", { ...request, choice: "defect", choiceVersion: 1 });
+  assert.equal((await edited).match.ownChoice, "defect");
+  assert.equal((await rejected(guest, "match:choose", { ...request, choice: "cooperate" })).code, "STALE_CHOICE");
+  assert.ok(host.snapshots.every(m => !JSON.stringify(m).includes('"defect"') && m.history.length === 0));
+  const final = [host, guest].map(p => event(p.socket, "match:state", ({ match }) => match.phase === "finished"));
+  await closeWhenReady(host);
+  const [a, b] = await Promise.all(final);
+  assert.deepEqual(a.match.history, b.match.history);
+  assert.deepEqual(a.match.history[0].points, { [host.playerId]: 0, [guest.playerId]: 5 });
+  assert.equal((await rejected(host, "match:close", request)).code, "INVALID_MATCH_PHASE");
+  assert.equal(host.snapshots.filter(m => m.phase === "finished").length, 1);
+});
+
 test("three active players resolve every pair, share final results, and can return to the lobby", async (t) => {
   const { players } = await matchRoom(t, 3);
   const final = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "finished"));
   choose(players[0], "cooperate");
   choose(players[1], "cooperate");
   choose(players[2], "defect");
+  await closeWhenReady(players[0]);
   const snapshots = (await Promise.all(final)).map(({ match }) => match);
   const expected = { [players[0].playerId]: 3, [players[1].playerId]: 3, [players[2].playerId]: 10 };
   for (const match of snapshots) {
@@ -148,6 +181,7 @@ test("twenty active players keep choices hidden through submission nineteen and 
   assert.equal(JSON.stringify(hidden).includes('"cooperate"'), false);
   const final = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "finished"));
   choose(players[19], "defect");
+  await closeWhenReady(players[0]);
   const results = (await Promise.all(final)).map(({ match }) => match);
   for (const match of results) {
     assert.equal(match.players.length, 20);
@@ -184,6 +218,7 @@ test("gameplay rejects forged, extra, stale, duplicate, wrong-room and unauthori
   const reveal = event(host.socket, "match:state", ({ match }) => match.phase === "reveal");
   choose(guest, "cooperate");
   choose(third, "defect");
+  await closeWhenReady(host);
   const { match: firstReveal } = await reveal;
   assert.equal(firstReveal.historyOffset, 0);
   assert.equal(firstReveal.completedRounds, 1);
@@ -199,6 +234,7 @@ test("gameplay rejects forged, extra, stale, duplicate, wrong-room and unauthori
   await rejected(host, "match:choose", payload);
   const finished = event(host.socket, "match:state", ({ match }) => match.phase === "finished");
   for (const player of players) choose(player, "defect", 2);
+  await closeWhenReady(host);
   const { match } = await finished;
   assert.equal(match.historyOffset, 1);
   assert.equal(match.completedRounds, 2);
@@ -238,6 +274,7 @@ test("a disconnected player resumes the same match and locked choice with privat
   const finished = event(host.socket, "match:state", ({ match: state }) => state.phase === "finished");
   choose(host, "cooperate");
   choose(third, "defect");
+  await closeWhenReady(host);
   const { match: result } = await finished;
   assert.equal(result.history[0].choices[guest.playerId], "cooperate");
 });
@@ -329,6 +366,7 @@ test("unlimited match ends only through the host after a completed shared reveal
   await rejected(host, "match:end", { matchId: host.latest.matchId });
   const revealed = event(host.socket, "match:state", ({ match }) => match.phase === "reveal");
   for (const player of players) choose(player, "cooperate");
+  await closeWhenReady(host);
   const { match } = await revealed;
   await rejected(guest, "match:end", { matchId: match.matchId });
   const finished = event(host.socket, "match:state", ({ match: state }) => state.phase === "finished");
@@ -342,7 +380,7 @@ test("unlimited match ends only through the host after a completed shared reveal
   assert.ok(result.players.every((player) => player.score === 6 && player.rank === 1));
 });
 
-test("the real server deadline supplies missing Defect moves once and publishes identical results", async (t) => {
+test("the real server deadline records abstentions once and publishes identical results", async (t) => {
   const { players } = await matchRoom(t, 3, 1, 30);
   const [host, guest, third] = players;
   const final = players.map((player) => event(player.socket, "match:state", ({ match }) => match.phase === "finished", 35_000));
@@ -356,7 +394,11 @@ test("the real server deadline supplies missing Defect moves once and publishes 
   for (const match of snapshots) {
     assert.equal(match.history.length, 1);
     assert.deepEqual(new Set(match.history[0].timedOutPlayerIds), new Set([guest.playerId, third.playerId]));
-    assert.deepEqual(match.history[0].points, { [host.playerId]: 0, [guest.playerId]: 6, [third.playerId]: 6 });
+    assert.deepEqual(match.history[0].choices, { [host.playerId]: "cooperate" });
+    assert.deepEqual(match.history[0].votes, { cooperate: 1, defect: 0, abstain: 2 });
+    assert.equal(match.history[0].outcome, "cooperate");
+    assert.deepEqual(match.history[0].points, { [host.playerId]: null, [guest.playerId]: null, [third.playerId]: null });
+    assert.ok(match.players.every(p => p.score === 0 && p.defectionRate === 0));
     assert.deepEqual(match.history, snapshots[0].history);
   }
   await rejected(guest, "match:choose", { matchId: snapshots[0].matchId, round: 1, choice: "cooperate" });

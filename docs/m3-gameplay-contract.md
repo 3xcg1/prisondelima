@@ -1,5 +1,37 @@
 # M3 shared multiplayer gameplay
 
+## M3.5-04 vote results and abstentions
+
+At closure each completed history entry carries the room-wide vote result. The same entry is available in incremental updates and full recovery history. No running totals are sent. These results describe the vote separately from the existing pairwise score.
+
+| Field | Meaning |
+| --- | --- |
+| `choices` | Map of player IDs to final submitted moves only. |
+| `timedOutPlayerIds` | IDs without a submission at expiry. These players abstained. |
+| `votes` | Counts named `cooperate`, `defect` and `abstain`. Only the first two determine the vote. |
+| `outcome` | `cooperate` for a strict Cooperate majority, `defect` for a Defect majority or nonempty tie, `no_decision` when nobody submits. |
+| `points`, `totals` | Per-player round awards and running scores. Unavailable pairwise awards are null and display as a dash. A genuine zero displays as 0. |
+
+In the current pairwise implementation only pairs of submitted moves earn points. With one vote there is a decision but no pair. Unavailable awards leave totals and round win/tie/loss records unchanged. Abstentions never increment either move count or change streaks. Existing rates and average score still use completed rounds as their denominator.
+
+No Decision awards zero to every player and preserves scores, ranks and win/tie/loss records. Each such round counts once and follows normal reveal or final completion. A match with no submissions shows No Decision in its summary. History retains the outcome for later reporting. No team rules, reporting service or new scoring modes are introduced here.
+
+## M3.5-03 submission and closure update
+
+The following changes supersede the M3 locking and automatic reveal rules below. The remainder of this document preserves the [M3 baseline](milestone-3-verification.md) at `8efc9e8`. See the [gameplay rules](gameplay-rules.md) for later milestones.
+
+| Event | Payload | Current server guarantee |
+| --- | --- | --- |
+| `match:choose` | `{matchId, round, choice, choiceVersion}` | In choosing, accept the member's latest move only if the supplied version matches that member's current version. Omission means version zero for compatibility with first submissions. Reject invalid versions and stale retries. |
+| `match:state` | Personalized match | Only the recipient sees their ownChoice and ownChoiceVersion before closure. The version starts at zero each round and increments on each accepted submission. Existing public submitted flags indicate participation. No move breakdown is broadcast before closure. |
+| `match:close` | `{matchId, round}` | Only the current room host can close a choosing round after everyone has submitted. Reject early requests with VOTES_INCOMPLETE, unauthorized requests with FORBIDDEN and stale rounds or phases with their normal errors. |
+
+The last submission leaves the round open. The host sees “All players have voted” and can close or wait. All players may revise until closure. Without a timer the host must close after everyone submits. During timed play neither a submission nor a revision moves the deadline. At or after the deadline, expiry takes precedence over a late edit or close even when the timer callback is delayed. The server resolves once, then publishes the same completed history to each recipient. Late edits and repeated close requests cannot change it.
+
+M3.5-04 supersedes the timeout Defect policy. The existing recovery pause continues. `match:next` acknowledges results. `match:end` remains the unlimited-match termination control.
+
+## Historical M3 contract
+
 ## Authorization and ownership
 
 The user approved Option C implementation and Render Free staging preparation after checkpoint `dda3669`. The primary Codex session coordinates the shared repository, integration, tests, documentation and local commits. Workers own exclusive engine, frontend and new gameplay-test files. Only the user publishes commits to GitHub. Render service creation, deployment and charges require separate approval.

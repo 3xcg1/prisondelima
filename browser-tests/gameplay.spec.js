@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
 
-async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null, names = ["Host", "Guest 1", "Guest 2"], hostOptions = {}) {
+async function openMatch(browser, rounds = "1", beforeNavigation = async () => {}, baseURL = null, names = ["Host", "Guest 1", "Guest 2"], hostOptions = {}, timerSeconds = null) {
   const players = [];
   for (let index = 0; index < names.length; index += 1) {
     const context = await browser.newContext(index === 0 ? hostOptions : {});
@@ -29,6 +29,7 @@ async function openMatch(browser, rounds = "1", beforeNavigation = async () => {
   }
   await host.locator("#rounds-choice").selectOption("custom");
   await host.locator("#custom-rounds").fill(rounds);
+  if (timerSeconds) await host.locator("#turn-timer-choice").selectOption(String(timerSeconds));
   await host.locator("#save-match-settings").click();
   await expect(host.locator("#room-rounds")).toHaveText(rounds);
   for (const { page } of players) {
@@ -60,13 +61,15 @@ test("three browser players complete an all-pairs match and return together for 
     await host.locator("#game-cooperate").focus();
     await host.locator("#game-cooperate").press("Enter");
     await expect(host.locator("#game-cooperate")).toBeDisabled();
-    await expect(host.locator("#game-defect")).toBeDisabled();
+    await expect(host.locator("#game-defect")).toBeEnabled();
+    await expect(host.locator("#game-close")).toBeDisabled();
+    await expect(second.locator("#game-close")).toBeHidden();
     await second.locator("#game-cooperate").click();
     await expect(second.locator("#game-cooperate")).toBeDisabled();
-    // The unsubmitted third player still chooses while the first two remain locked.
     await expect(third.locator("#game-cooperate")).toBeEnabled();
     await expect(third.locator("#game-summary")).toBeHidden();
     await third.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     for (const { page } of players) {
       await expect(page.locator("#game-summary")).toBeVisible();
       await expect(page.locator("#game-standings tbody tr")).toHaveCount(3);
@@ -88,7 +91,7 @@ test("three browser players complete an all-pairs match and return together for 
   }
 });
 
-test("refresh restores an active player's locked move without resetting the round", async ({ browser }) => {
+test("refresh restores an active player's saved move without resetting the round", async ({ browser }) => {
   const players = await openMatch(browser);
   try {
     const [host, guest, third] = players.map(({ page }) => page);
@@ -99,10 +102,11 @@ test("refresh restores an active player's locked move without resetting the roun
     await expect(guest.locator("#game-panel")).toBeVisible();
     await expect.poll(() => guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"))).not.toBe(oldToken);
     await expect(guest.locator("#game-cooperate")).toBeDisabled();
-    await expect(guest.locator("#game-defect")).toBeDisabled();
+    await expect(guest.locator("#game-defect")).toBeEnabled();
     await expect(host.locator("#game-cooperate")).toBeEnabled();
     await host.locator("#game-cooperate").click();
     await third.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     for (const { page } of players) {
       await expect(page.locator("#game-summary")).toBeVisible();
       const recoveredHistory = page.locator("#game-history tbody tr").filter({ hasText: "Guest 1" });
@@ -143,6 +147,7 @@ test("a rejected choice unlocks the real controls and allows a valid submission"
     await host.locator("#game-cooperate").click();
     await second.locator("#game-cooperate").click();
     await third.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     for (const { page } of players) await expect(page.locator("#game-summary")).toBeVisible();
   } finally {
     await closePlayers(players);
@@ -193,7 +198,7 @@ test("a real server restart ends the old browser match and permits a fresh room"
     players = await openMatch(browser, "3", async () => {}, address);
     const host = players[0].page;
     await host.locator("#game-cooperate").click();
-    await expect(host.locator("#game-cooperate")).toBeDisabled();
+    await expect(host.locator("#game-notice")).toContainText("Current choice: Cooperate");
     await stopServer(server);
     server = await startServer();
     for (const { page } of players) {
@@ -222,7 +227,7 @@ test("a real server restart ends the old browser match and permits a fresh room"
   }
 });
 
-test("a lost resume response automatically retries without losing the locked move", async ({ browser }) => {
+test("a lost resume response automatically retries without losing the saved move", async ({ browser }) => {
   let dropReply = false;
   let replyLost = false;
   const players = await openMatch(browser, "1", async (page, index) => {
@@ -254,26 +259,27 @@ test("a lost resume response automatically retries without losing the locked mov
     const guestRow = guest.locator("#game-standings tbody tr").filter({ hasText: "Guest 1" });
     const playerId = await guestRow.getAttribute("data-player-id");
     await guest.locator("#game-cooperate").click();
-    await expect(guest.locator("#game-notice")).toContainText("locked your choice");
+    await expect(guest.locator("#game-notice")).toContainText("Current choice: Cooperate");
     const oldToken = await guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"));
     dropReply = true;
     await guest.reload();
     await expect.poll(() => replyLost).toBe(true);
     await expect(guest.locator("#game-panel")).toBeVisible();
-    await expect(guest.locator("#game-notice")).toContainText("locked your choice");
+    await expect(guest.locator("#game-notice")).toContainText("Current choice: Cooperate");
     await expect(guest.locator("#game-cooperate")).toBeDisabled();
     expect(await guestRow.getAttribute("data-player-id")).toBe(playerId);
     await expect.poll(() => guest.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"))).not.toBe(oldToken);
     await expect(host.locator("#game-cooperate")).toBeEnabled();
     await host.locator("#game-cooperate").click();
     await third.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     for (const { page } of players) await expect(page.locator("#game-summary")).toBeVisible();
   } finally {
     await closePlayers(players);
   }
 });
 
-test("another player's snapshot does not unlock an in-flight choice", async ({ browser }) => {
+test("another player's snapshot does not unlock an in-flight choice revision", async ({ browser }) => {
   let upgraded = false;
   let holdChoice = false;
   let deliverChoice = null;
@@ -294,16 +300,19 @@ test("another player's snapshot does not unlock an in-flight choice", async ({ b
   try {
     const [host, second, third] = players.map(({ page }) => page);
     await expect.poll(() => upgraded).toBe(true);
+    await host.locator("#game-defect").click();
+    await expect(host.locator("#game-notice")).toContainText("Current choice: Defect");
     holdChoice = true;
     await host.locator("#game-cooperate").click();
     await expect.poll(() => deliverChoice !== null).toBe(true);
     await second.locator("#game-cooperate").click();
-    await expect(host.locator("#game-standings tbody tr").filter({ hasText: "Guest 1" })).toContainText("Locked");
+    await expect(host.locator("#game-standings tbody tr").filter({ hasText: "Guest 1" })).toContainText("Submitted");
     await expect(host.locator("#game-cooperate")).toBeDisabled();
     await expect(host.locator("#game-defect")).toBeDisabled();
     deliverChoice();
-    await expect(host.locator("#game-notice")).toContainText("locked your choice");
+    await expect(host.locator("#game-notice")).toContainText("Current choice: Cooperate");
     await third.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     for (const { page } of players) await expect(page.locator("#game-summary")).toBeVisible();
   } finally {
     await closePlayers(players);
@@ -317,6 +326,7 @@ test("history retains both rounds when subsequent server updates contain only ne
     await host.locator("#game-cooperate").click();
     await second.locator("#game-cooperate").click();
     await third.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     for (const { page } of players) {
       await expect(page.locator("#game-next")).toBeVisible();
       await page.locator("#game-next").click();
@@ -325,6 +335,7 @@ test("history retains both rounds when subsequent server updates contain only ne
       await expect(page.locator("#game-defect")).toBeEnabled();
       await page.locator("#game-defect").click();
     }
+    await host.locator("#game-close").click();
     for (const { page } of players) {
       await expect(page.locator("#game-summary")).toBeVisible();
       await expect(page.locator("#game-history-round option")).toHaveCount(2);
@@ -353,10 +364,12 @@ test("mobile Chromium keeps long winner names, controls and round history usable
     };
     await checkWidth();
     for (const { page } of players) await page.locator("#game-cooperate").click();
+    await host.locator("#game-close").click();
     await expect(history).toHaveValue("1");
     const firstOption = await history.locator("option").elementHandle();
     for (const { page } of players) await page.locator("#game-next").click();
     for (const { page } of players) await page.locator("#game-defect").click();
+    await host.locator("#game-close").click();
     await expect(host.locator("#game-result")).toContainText(names[0]);
     await expect(history).toHaveValue("2");
     expect(await firstOption.evaluate((option) => option.isConnected)).toBe(true);
@@ -377,13 +390,65 @@ test("two ready players start and score one pair", async ({ browser }) => {
   const players = await openMatch(browser, "1", undefined, null, ["Host", "Guest"]);
   try {
     await players[0].page.locator("#game-cooperate").click();
-    await players[1].page.locator("#game-defect").click();
+    const [host, guest] = players.map(({ page }) => page);
+    await guest.locator("#game-cooperate").click();
+    await expect(host.locator("#game-voted")).toHaveText("All players have voted");
+    await expect(host.locator("#game-voted")).toBeVisible();
+    await expect(host.locator("#game-vote-result")).toBeHidden();
+    await expect(guest.locator("#game-voted")).toBeHidden();
+    await expect(guest.locator("#game-close")).toBeHidden();
+    await guest.locator("#game-defect").click();
+    await expect(guest.locator("#game-notice")).toContainText("Current choice: Defect");
+    await expect(host.locator("#game-history-section")).toBeHidden();
+    await host.locator("#game-close").click();
     for (const { page } of players) {
       await expect(page.locator("#game-summary")).toBeVisible();
       const rows = page.locator("#game-standings tbody tr");
       await expect(rows).toHaveCount(2);
+      await expect(page.locator("#game-vote-result")).toContainText("Defect (tied vote)");
       await expect(rows.filter({ hasText: "Guest" })).toContainText("5");
       await expect(rows.filter({ hasText: "Host" })).toContainText("0");
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("a silent final round preserves standings and earlier results on both clients", async ({ browser }) => {
+  test.setTimeout(75_000);
+  const players = await openMatch(browser, "2", undefined, null, ["Host", "Guest"], {}, 30);
+  try {
+    const [host, guest] = players.map(({ page }) => page);
+    await host.locator("#game-cooperate").click();
+    await guest.locator("#game-defect").click();
+    await host.locator("#game-close").click();
+    for (const { page } of players) await page.locator("#game-next").click();
+    await expect(host.locator("#game-summary")).toBeVisible({ timeout: 40_000 });
+    for (const { page } of players) {
+      await expect(page.locator("#game-notice")).toContainText("No Decision");
+      await expect(page.locator("#game-vote-result")).toContainText("No Decision · Cooperate 0 · Defect 0 · Abstentions 2");
+      await expect(page.locator("#game-result")).toContainText("Winner — Guest");
+      await expect(page.locator("#game-history tbody tr").last().locator("td")).toHaveText(["Guest", "Abstained", "0", "5"]);
+      await expect(page.locator("#game-pairs tr td").last()).toHaveText("—");
+      await page.locator("#game-history-round").selectOption("1");
+      await expect(page.locator("#game-vote-result")).toContainText("Defect (tied vote)");
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("a lone submission decides the vote without awarding a pair or announcing a winner", async ({ browser }) => {
+  test.setTimeout(75_000);
+  const players = await openMatch(browser, "1", undefined, null, ["Host", "Guest"], {}, 30);
+  try {
+    await players[0].page.locator("#game-cooperate").click();
+    await expect(players[0].page.locator("#game-summary")).toBeVisible({ timeout: 40_000 });
+    for (const { page } of players) {
+      await expect(page.locator("#game-vote-result")).toHaveText("Vote: Cooperate · Cooperate 1 · Defect 0 · Abstentions 1");
+      await expect(page.locator("#game-result")).toContainText("No pairwise scores");
+      await expect(page.locator("#game-history tbody tr").first().locator("td")).toHaveText(["Host", "Cooperate", "—", "0"]);
+      await expect(page.locator("#game-history tbody tr").last().locator("td")).toHaveText(["Guest", "Abstained", "—", "0"]);
     }
   } finally {
     await closePlayers(players);
