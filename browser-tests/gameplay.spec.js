@@ -406,7 +406,8 @@ test("two ready players start and score one pair", async ({ browser }) => {
       const rows = page.locator("#game-standings tbody tr");
       await expect(rows).toHaveCount(2);
       await expect(page.locator("#game-vote-result")).toContainText("Defect (tied vote)");
-      await expect(rows.filter({ hasText: "Guest" })).toContainText("5");
+      await expect(rows.filter({ hasText: "Guest" }).locator("td").nth(3)).toHaveText("+5");
+      await expect(rows.filter({ hasText: "Host" }).locator("td").nth(3)).toHaveText("0");
       await expect(rows.filter({ hasText: "Host" })).toContainText("0");
     }
   } finally {
@@ -428,6 +429,9 @@ test("a silent final round preserves standings and earlier results on both clien
       await expect(page.locator("#game-notice")).toContainText("No Decision");
       await expect(page.locator("#game-vote-result")).toContainText("No Decision · Cooperate 0 · Defect 0 · Abstentions 2");
       await expect(page.locator("#game-result")).toContainText("Winner — Guest");
+      const leader = page.locator("#game-standings tbody tr").first().locator("td");
+      await expect(leader.nth(3)).toHaveText("0");
+      await expect(leader.nth(4)).toHaveText("5");
       await expect(page.locator("#game-history tbody tr").last().locator("td")).toHaveText(["Guest", "Abstained", "0", "5"]);
       await expect(page.locator("#game-pairs tr td").last()).toHaveText("—");
       await page.locator("#game-history-round").selectOption("1");
@@ -447,6 +451,7 @@ test("a lone submission decides the vote without awarding a pair or announcing a
     for (const { page } of players) {
       await expect(page.locator("#game-vote-result")).toHaveText("Vote: Cooperate · Cooperate 1 · Defect 0 · Abstentions 1");
       await expect(page.locator("#game-result")).toContainText("No pairwise scores");
+      await expect(page.locator("#game-standings tbody tr").first().locator("td").nth(3)).toHaveText("—");
       await expect(page.locator("#game-history tbody tr").first().locator("td")).toHaveText(["Host", "Cooperate", "—", "0"]);
       await expect(page.locator("#game-history tbody tr").last().locator("td")).toHaveText(["Guest", "Abstained", "—", "0"]);
     }

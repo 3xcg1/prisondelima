@@ -1,6 +1,6 @@
 # Gameplay rules for M3.5
 
-**M3.5-03 and M3.5-04 implement editing, closure, abstentions and room-wide vote outcomes.** M3.5-05 preserves deadlines. Leaderboard progression remains a later task. The [project specification](../PROJECT_SPEC.md) governs these requirements. The [M3 contract](m3-gameplay-contract.md) describes what runs today. Decision IDs refer to the [decision register](pre-m4-architecture-review.md#decision-register).
+**M3.5-03 and M3.5-04 implement editing, closure, abstentions and room-wide vote outcomes.** M3.5-05 preserves deadlines. The leaderboard shows the most recent completed round’s points and cumulative totals. The existing acknowledgement step still controls advancement. The [project specification](../PROJECT_SPEC.md) governs these requirements. The [M3 contract](m3-gameplay-contract.md) describes what runs today. Decision IDs refer to the [decision register](pre-m4-architecture-review.md#decision-register).
 
 ## Participation and setup
 

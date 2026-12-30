@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Match leaderboard
+
+- Show last-round points alongside cumulative totals. Distinguish unavailable pairwise awards from earned zeroes. Progression remains unchanged.
+
 ## M3.5 — Local capacity probe
 
 - Coalesce concurrent first submissions and send subsequent choice edits privately. Added a local room probe for 2–60 clients while keeping the normal configuration range unchanged.

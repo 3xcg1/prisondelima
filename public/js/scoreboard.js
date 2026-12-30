@@ -18,12 +18,15 @@ export function formatMove(choice) {
 
 export function renderStandings(body, match, playerId) {
   body.replaceChildren();
+  const latest = match.history.at(-1);
   for (const player of [...match.players].sort((left, right) => left.rank - right.rank)) {
     let status = player.submitted ? "Submitted" : "Choosing";
     if (match.phase === "reveal") status = player.acknowledged ? "Ready for next round" : "Viewing reveal";
     if (["finished", "aborted"].includes(match.phase)) status = "Match ended";
+    const points = latest?.points[player.playerId];
+    const delta = points == null ? "—" : points > 0 ? `+${points}` : "0";
     appendTableRow(body, [player.rank, `${player.displayName}${player.playerId === playerId ? " (you)" : ""}`,
-      status, player.score, player.roundsWon, player.roundsTied, player.roundsLost], player.playerId);
+      status, delta, player.score, player.roundsWon, player.roundsTied, player.roundsLost], player.playerId);
   }
 }
 

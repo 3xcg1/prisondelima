@@ -130,7 +130,7 @@ M3.5-01 proceeded on user instruction while M3 online acceptance remains pending
 - [x] **M3.5-04** [Abstentions, voting ties and No Decision](docs/m3-gameplay-contract.md). Verified zero awards, unchanged standings and completed history through the final round. Proceeded on user instruction with M3.5-02 partial. Only submitted pairs score in the current engine.
 - [x] **M3.5-05** *(Requires 03, 04)* Preserve original deadlines and recover the correct round, choice and results across disconnects under D09–D10.
 - [ ] **M3.5-06** *(Requires 02, 04, 05)* Provide host selection of all three scoring modes. Reject unauthorized changes and verify consistent settings and totals on all clients against approved examples.
-- [ ] **M3.5-07** *(Requires 05, 06)* Show round points and cumulative scores in the leaderboard. Verify approved progression for finite and unlimited matches under D11–D12.
+- [ ] **M3.5-07** *(Requires 05, 06)* Show round points and cumulative scores in the leaderboard. Last-round points and totals are displayed. Finite and unlimited progression under D11–D12 still needs timing and advancement rules.
 - [ ] **M3.5-08** *(Requires 05, 07)* Preserve session identity, authoritative state and recovery across navigation and refresh.
 - [ ] **M3.5-09** *(Requires 06, 08)* Separate Home, Create Room, Join Room and Lobby. Verify permissions, readiness, countdown and leave.
 - [ ] **M3.5-10** *(Requires 07, 08, 09)* Separate Active Game and Match Completion. Verify history, mobile controls, aborted results and rematch.
