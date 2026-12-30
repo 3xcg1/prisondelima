@@ -107,6 +107,8 @@ Vectors follow roster order. C and D denote submitted moves and A denotes absten
 | [A, A] and [C, D] | 1 / 1 / 2 room-wide | First group silent, second group Defect | Two submissions in the room. Check D06 independently of whole-round No Decision. |
 | A, A, A | 0 / 0 / 3 | No Decision | All modes award [0, 0, 0]. Prior [3, 9, 16] and ranks [3, 2, 1] remain unchanged. |
 
+The engine tests the D06 example using two explicit roster subsets against the same accepted submissions. A silent subset has no move. Only resolution of the complete roster converts an absent move into No Decision. This fixture does not assign teams in live rooms.
+
 **Numerical coverage limit.** The recorded requirements establish the votes, fully submitted pairwise scores and No Decision totals above. They do not give a numerical group payoff and allocation, partial participation awards, hybrid calculation or silent-group fallback. An unspecified expected amount in this document is distinct from an unavailable component during play. Do not use M3 timeout defaults as target examples.
 
 ## Recovery

@@ -70,17 +70,21 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
   return match;
 }
 
-/** Count final submissions only. The room vote never changes an individual's move. */
-function tallyVotes(players, choices) {
-  const submitted = choices.size;
+/** Count only this roster's votes from the room's accepted choices.
+ * A silent group has no move. Only the full room can declare No Decision.
+ */
+export function tallyVotes(players, choices) {
   let cooperate = 0;
-  for (const move of choices.values()) {
+  let defect = 0;
+  for (const { playerId } of players) {
+    const move = choices.get(playerId);
     if (move === "cooperate") cooperate += 1;
+    if (move === "defect") defect += 1;
   }
-  const defect = submitted - cooperate;
+  const submitted = cooperate + defect;
   return {
     votes: { cooperate, defect, abstain: players.length - submitted },
-    outcome: submitted === 0 ? "no_decision" : cooperate > defect ? "cooperate" : "defect",
+    move: submitted === 0 ? null : cooperate > defect ? "cooperate" : "defect",
   };
 }
 
@@ -97,7 +101,8 @@ function pairwisePoints(players, choices, { cooperate, defect }) {
 }
 
 function resolveRound(match) {
-  const { votes, outcome } = tallyVotes(match.players, match.choices);
+  const { votes, move } = tallyVotes(match.players, match.choices);
+  const outcome = move ?? "no_decision";
   const points = pairwisePoints(match.players, match.choices, votes);
   const scores = Object.values(points).filter(Number.isFinite);
   const highestScore = Math.max(...scores);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   abortMatch, acknowledgeRound, closeRound, createMatch, createPublishSerializer, endMatch, expireTurn,
-  serializeMatch, submitChoice,
+  serializeMatch, submitChoice, tallyVotes,
 } from "../server/gameEngine.js";
 
 function matchWith(count = 3, settings = {}) {
@@ -455,4 +455,21 @@ test("publish shares competition ranks while keeping choices and history per rec
   first.players[0].rank = 99;
   assert.equal(second.players[0].rank, 3);
   assert.throws(() => serializeFor("unknown"));
+});
+
+test("a silent group's missing move is distinct from a tied vote and a silent room", () => {
+  const { players } = matchWith(4);
+  const choices = new Map([["p2", "cooperate"], ["p3", "defect"]]);
+  assert.deepEqual(tallyVotes(players.slice(0, 2), choices), {
+    votes: { cooperate: 0, defect: 0, abstain: 2 }, move: null,
+  });
+  assert.deepEqual(tallyVotes(players.slice(2), choices), {
+    votes: { cooperate: 1, defect: 1, abstain: 0 }, move: "defect",
+  });
+  assert.deepEqual(tallyVotes(players, choices), {
+    votes: { cooperate: 1, defect: 1, abstain: 2 }, move: "defect",
+  });
+  choices.delete("p3");
+  assert.equal(tallyVotes(players.slice(2), choices).move, "cooperate");
+  assert.equal(tallyVotes(players, choices).move, "cooperate");
 });
