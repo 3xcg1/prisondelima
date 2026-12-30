@@ -47,7 +47,7 @@ Each unordered pair is evaluated once. The existing payoff to the row player is 
 | Cooperate | 3 | 0 |
 | Defect | 5 | 1 |
 
-For a fully submitted round the individual score is the sum against all other players. With C cooperators and D defectors, a cooperator earns 3 × (C − 1) and a defector earns 5 × C + (D − 1). Three cooperators and one defector earn 6, 6, 6 and 15. Larger rosters increase the possible raw score. These full-participation formulas do not determine partial participation scores (D03–D04).
+For a fully submitted round the individual score is the sum against all other players. With C cooperators and D defectors, a cooperator earns 3 × (C − 1) and a defector earns 5 × C + (D − 1). Three cooperators and one defector earn 6, 6, 6 and 15. Larger rosters increase the possible raw score. The current pairwise engine counts only actual opponents. With at least two submissions, the same formulas use submitted C and D counts. Abstainers and lone submitters have no pairwise component. With zero submissions the explicit No Decision rule takes priority.
 
 ### Collective group
 

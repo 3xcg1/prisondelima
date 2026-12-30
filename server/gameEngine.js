@@ -70,40 +70,35 @@ export function createMatch({ matchId, players, settings, now = Date.now() }) {
   return match;
 }
 
-function roundPoints(match) {
-  // An unplayed pair has no payoff. A wholly empty round explicitly awards zero.
-  const points = Object.fromEntries(match.players.map(({ playerId }) => {
-    const hasPair = match.choices.size >= 2 && match.choices.has(playerId);
-    return [playerId, hasPair || match.choices.size === 0 ? 0 : null];
-  }));
-  for (let first = 0; first < match.players.length; first += 1) {
-    const firstId = match.players[first].playerId;
-    const firstChoice = match.choices.get(firstId);
-    if (!firstChoice) continue;
-    for (let second = first + 1; second < match.players.length; second += 1) {
-      const secondId = match.players[second].playerId;
-      const secondChoice = match.choices.get(secondId);
-      if (!secondChoice) continue;
-      if (firstChoice === secondChoice) {
-        const payoff = firstChoice === "cooperate" ? 3 : 1;
-        points[firstId] += payoff;
-        points[secondId] += payoff;
-      } else if (firstChoice === "defect") {
-        points[firstId] += 5;
-      } else {
-        points[secondId] += 5;
-      }
-    }
+/** Count final submissions only. The room vote never changes an individual's move. */
+function tallyVotes(players, choices) {
+  const submitted = choices.size;
+  let cooperate = 0;
+  for (const move of choices.values()) {
+    if (move === "cooperate") cooperate += 1;
   }
-  return points;
+  const defect = submitted - cooperate;
+  return {
+    votes: { cooperate, defect, abstain: players.length - submitted },
+    outcome: submitted === 0 ? "no_decision" : cooperate > defect ? "cooperate" : "defect",
+  };
+}
+
+/** Sum the matrix by opponent count, excluding the player's own move. */
+function pairwisePoints(players, choices, { cooperate, defect }) {
+  const submitted = cooperate + defect;
+  return Object.fromEntries(players.map(({ playerId }) => {
+    if (submitted === 0) return [playerId, 0];
+    const move = choices.get(playerId);
+    if (!move || submitted === 1) return [playerId, null];
+    const award = move === "cooperate" ? 3 * (cooperate - 1) : 5 * cooperate + defect - 1;
+    return [playerId, award];
+  }));
 }
 
 function resolveRound(match) {
-  const submitted = match.choices.size;
-  const cooperate = [...match.choices.values()].filter(choice => choice === "cooperate").length;
-  const defect = submitted - cooperate;
-  const outcome = submitted === 0 ? "no_decision" : cooperate > defect ? "cooperate" : "defect";
-  const points = roundPoints(match);
+  const { votes, outcome } = tallyVotes(match.players, match.choices);
+  const points = pairwisePoints(match.players, match.choices, votes);
   const scores = Object.values(points).filter(Number.isFinite);
   const highestScore = Math.max(...scores);
   const leaderCount = scores.filter(score => score === highestScore).length;
@@ -136,7 +131,7 @@ function resolveRound(match) {
   match.history.push({
     round: match.round,
     outcome,
-    votes: { cooperate, defect, abstain: timedOutPlayerIds.length },
+    votes,
     choices: Object.fromEntries(match.choices),
     timedOutPlayerIds,
     points,

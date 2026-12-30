@@ -26,21 +26,30 @@ function acknowledgeAll(match, now = 1002) {
   for (const player of match.players) acknowledgeRound(match, player.playerId, { round }, now);
 }
 
-test("Option C all-pairs scoring agrees with independent count formulas for 2 through 20 players", () => {
-  for (let count = 2; count <= 20; count += 1) {
-    for (let cooperators = 0; cooperators <= count; cooperators += 1) {
-      const match = matchWith(count);
-      const choices = Array.from({ length: count }, (_, index) => index < cooperators ? "cooperate" : "defect");
-      chooseAll(match, choices);
-      const entry = match.history[0];
-      const defectors = count - cooperators;
-      for (let index = 0; index < count; index += 1) {
-        const expected = index < cooperators ? 3 * (cooperators - 1) : 5 * cooperators + defectors - 1;
-        assert.equal(entry.points[`p${index}`], expected, `n=${count}, cooperators=${cooperators}, player=${index}`);
+test("vote counts and individual awards agree with an independent pair matrix through 60 players", () => {
+  const matrix = { cooperate: { cooperate: 3, defect: 0 }, defect: { cooperate: 5, defect: 1 } };
+  for (const count of [...Array.from({ length: 19 }, (_, i) => i + 2), 32, 40, 60]) {
+    for (let submitted = 0; submitted <= count; submitted += 1) {
+      for (let cooperators = 0; cooperators <= submitted; cooperators += 1) {
+        const match = matchWith(count, { rounds: 1, turnTimerSeconds: 30 });
+        const moves = Array.from({ length: submitted }, (_, i) => i < cooperators ? "cooperate" : "defect");
+        chooseAll(match, moves);
+        expireTurn(match, 31000);
+        const [entry] = match.history;
+        const balance = moves.reduce((sum, move) => sum + (move === "cooperate" ? 1 : -1), 0);
+        assert.equal(entry.outcome, !submitted ? "no_decision" : balance > 0 ? "cooperate" : "defect");
+        assert.deepEqual(entry.votes, { cooperate: cooperators, defect: submitted - cooperators, abstain: count - submitted });
+        for (const [i, player] of match.players.entries()) {
+          const opponents = moves.filter((_, j) => i !== j);
+          let award = null;
+          if (!submitted) award = 0;
+          else if (moves[i] && opponents.length) {
+            award = opponents.reduce((sum, other) => sum + matrix[moves[i]][other], 0);
+          }
+          assert.equal(entry.points[player.playerId], award);
+          assert.equal(player.score, award ?? 0);
+        }
       }
-      const total = Object.values(entry.points).reduce((sum, value) => sum + value, 0);
-      const expectedTotal = 3 * cooperators * (cooperators - 1) + 5 * cooperators * defectors + defectors * (defectors - 1);
-      assert.equal(total, expectedTotal);
     }
   }
 });

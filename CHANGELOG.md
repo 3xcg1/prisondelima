@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Scoring verification
+
+- Separate the collective vote from individual points. Calculate pairwise totals in one pass over the roster after tallying. Verify against the payoff matrix across full and partial participation, including 60 players.
+
 ## M3.5 — Match leaderboard
 
 - Show last-round points alongside cumulative totals. Distinguish unavailable pairwise awards from earned zeroes. Progression remains unchanged.
