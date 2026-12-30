@@ -134,7 +134,7 @@ M3.5-01 proceeded on user instruction while M3 online acceptance remains pending
 - [ ] **M3.5-08** *(Requires 05, 07)* Preserve session identity, authoritative state and recovery across navigation and refresh.
 - [ ] **M3.5-09** *(Requires 06, 08)* Separate Home, Create Room, Join Room and Lobby. Verify permissions, readiness, countdown and leave.
 - [ ] **M3.5-10** *(Requires 07, 08, 09)* Separate Active Game and Match Completion. Verify history, mobile controls, aborted results and rematch.
-- [ ] **M3.5-11** *(Requires 10)* Evaluate 2, 8, 20, 32, 40 and 60 participants in stages. Record latency, traffic, memory and recovery against documented thresholds. [Preliminary loopback results](docs/pre-m4-architecture-review.md#preliminary-local-capacity-measurements) cover one edited round and recovery at each size. Final screen and mode benchmarks remain pending.
+- [ ] **M3.5-11** *(Requires 10)* Evaluate 2, 8, 20, 32, 40 and 60 participants in stages. Record latency, traffic, memory and recovery against documented thresholds. [Preliminary loopback results](docs/pre-m4-architecture-review.md#preliminary-local-capacity-measurements) cover single rounds, three 20-round trials per size with recovery, and a 1,000-round mobile rendering fixture. Final screen and mode benchmarks remain pending.
 - [ ] **M3.5-12** *(Requires 01–11)* Review regressions, disclosure, performance, error handling, logs and documentation. Record automated and browser results, measured limits and remaining risks. Stop for approval before M4.
 
 ## Milestone 4 — Identity, profiles, statistics, Personal Analysis and reporting (unstarted)

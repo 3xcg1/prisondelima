@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Local capacity checks
+
+- Measure multi-round edits, closure, advancement and history recovery across six room sizes. Exercise the current mobile renderer with 60 players and 1,000 rounds in Chromium. Runtime room limits remain unchanged.
+
 ## M3.5 — Round results
 
 - Show finalized moves inline with leaderboard points. Coalesce simultaneous acknowledgements, retain immediate final results and require the revealed round on unlimited end requests. Browser and server must use the same protocol version.

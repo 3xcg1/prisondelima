@@ -108,4 +108,19 @@ Measurements below are single local runs with no external traffic. Submit and ed
 | 40 | 16 | 9 | 16 | 2,605,236 | 95,116 |
 | 60 | 35 | 21 | 29 | 5,812,928 | 121,292 |
 
-At 60 clients the earlier broadcast on every choice sent 130,613,746 bytes in the same scenario. The server now coalesces first submissions within an event-loop turn, publishes full participation immediately and acknowledges edits privately. Scattered arrivals can still generate more traffic than this burst. Keep M3.5-11 open for measurements on the approved screens and modes, long histories, repeated trials, and evaluation against performance targets. These local numbers do not establish hosted capacity.
+At 60 clients the earlier broadcast on every choice sent 130,613,746 bytes in the same scenario. The server now coalesces first submissions within an event-loop turn, publishes full participation immediately and acknowledges edits privately. Scattered arrivals can still generate more traffic than this burst. Keep M3.5-11 open for measurements on the approved screens and modes and evaluation against performance targets. These local numbers do not establish hosted capacity.
+
+#### Repeated matches and recovery
+
+Run `node scripts/measure-room.js 60 20` for a 20-round match. The optional second argument accepts 1–25 rounds per burst. Each row takes the maximum of each metric across three fresh processes. Timing columns for edits, closure and advancement use each run's nearest-rank p95 over 20 rounds or 19 transitions. Recovery is measured once per run after completion. Each client checks the history increment and running scores.
+
+| Clients | Submit and edit (ms) | Close (ms) | Advance (ms) | Recover (ms) | State payload (bytes) | Peak RSS (KiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2 | 1 | 1 | 6 | 164,060 | 80,512 |
+| 8 | 5 | 1 | 3 | 7 | 1,912,049 | 90,564 |
+| 20 | 9 | 4 | 6 | 11 | 11,147,220 | 92,164 |
+| 32 | 17 | 8 | 9 | 17 | 28,019,197 | 115,944 |
+| 40 | 24 | 13 | 11 | 18 | 43,606,609 | 116,120 |
+| 60 | 35 | 21 | 21 | 28 | 97,360,118 | 159,500 |
+
+The local Chromium capacity test injects a serialized 60-player, 1,000-round engine snapshot into the existing game renderer at 360 × 800. One run measured 2,550,023 JSON bytes and 28 ms for rendering and layout, excluding transport and parsing. It checks all standings, selectable history, 59 opponents and last-round points after selecting the first round. Network transfer on slower connections and concurrent reconnects remain risks.
