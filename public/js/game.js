@@ -79,7 +79,7 @@ export function bindGame(socket) {
     else if (match.phase === "choosing") notice.textContent = ownPlayer().submitted
       ? `Current choice: ${formatMove(match.ownChoice)}. You can change it until the round closes.`
       : "Choose Cooperate or Defect. Your choice stays hidden until this round is resolved.";
-    else if (match.phase === "reveal") notice.textContent = "All choices revealed. Review the scores, then select Next round. Every player must continue.";
+    else if (match.phase === "reveal") notice.textContent = "Review the leaderboard, then select Next round. The next round starts when everyone is ready.";
     else if (match.phase === "finished") notice.textContent = "Match finished. Final results are shown below.";
     else notice.textContent = `Match ended before completion. ${match.reason || "A player left or could not reconnect."}`;
     if (["reveal", "finished"].includes(match.phase) && match.history.at(-1)?.outcome === "no_decision") {
@@ -137,7 +137,7 @@ export function bindGame(socket) {
     if (!next.disabled) request("match:next", { round: match.round }, "Confirming that you are ready for the next round…");
   });
   end.addEventListener("click", () => {
-    if (!end.disabled && !end.hidden) request("match:end", {}, "Ending the match after this completed round…");
+    if (!end.disabled && !end.hidden) request("match:end", { round: match.round }, "Ending the match after this completed round…");
   });
   back.addEventListener("click", () => {
     if (!back.disabled && !back.hidden) request("match:return", {}, "Returning everyone to the waiting room…");

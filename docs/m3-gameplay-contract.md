@@ -1,5 +1,13 @@
 # M3 shared multiplayer gameplay
 
+## M3.5-07 leaderboard and progression
+
+On reveal the current leaderboard shows each final choice or abstention beside the round award and running total. Selecting older history does not replace these figures. The final finite round goes directly to the summary with this leaderboard still visible, including on No Decision.
+
+Keep the existing server progression controls. Each member sends `match:next` with the match ID and round once during reveal. The server can combine acknowledgement updates, then opens the next round once all have continued. A delayed or repeated acknowledgement cannot advance twice. No fixed display timer has been added.
+
+Only the host can finish an unlimited match during reveal. The browser now sends `match:end` with `{matchId, round}`. This supersedes the historical identity-only request below. Clients must reload to use the new request format. Binding it to the visible round prevents delayed requests from terminating a later reveal.
+
 ## M3.5-05 deadline-preserving recovery
 
 A temporary disconnect changes room connectivity only. It does not alter the match phase, deadline, choice or private version. Other members may continue. The current host keeps authority during the existing 30-second grace window. Guests cannot close on behalf of a missing host. A timed round closes on schedule, including when the host is offline. An untimed round still needs the host to return and close it.

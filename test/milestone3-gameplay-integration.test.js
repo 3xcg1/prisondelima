@@ -231,8 +231,10 @@ test("gameplay rejects forged, extra, stale, duplicate, wrong-room and unauthori
   const { match: waiting } = await waitingForThird;
   assert.equal(waiting.phase, "reveal");
   assert.equal(waiting.round, 1);
+  assert.equal((await rejected(host, "match:next", { matchId: payload.matchId, round: 1 })).code, "ROUND_ACKNOWLEDGED");
   third.socket.emit("match:next", { matchId: payload.matchId, round: 1 });
   await Promise.all(advance);
+  assert.equal((await rejected(host, "match:next", { matchId: payload.matchId, round: 1 })).code, "STALE_ROUND");
   await rejected(host, "match:choose", payload);
   const finished = event(host.socket, "match:state", ({ match }) => match.phase === "finished");
   for (const player of players) choose(player, "defect", 2);
@@ -371,14 +373,17 @@ test("partial recovery permits play and a missing participant's real 30-second e
 test("unlimited match ends only through the host after a completed shared reveal", async (t) => {
   const { players } = await matchRoom(t, 3, null);
   const [host, guest] = players;
-  await rejected(host, "match:end", { matchId: host.latest.matchId });
+  assert.equal((await rejected(host, "match:end", { matchId: host.latest.matchId, round: 1 })).code, "INVALID_MATCH_PHASE");
   const revealed = event(host.socket, "match:state", ({ match }) => match.phase === "reveal");
   for (const player of players) choose(player, "cooperate");
   await closeWhenReady(host);
   const { match } = await revealed;
-  await rejected(guest, "match:end", { matchId: match.matchId });
+  const end = { matchId: match.matchId, round: 1 };
+  assert.equal((await rejected(guest, "match:end", end)).code, "FORBIDDEN");
+  await rejected(host, "match:end", { matchId: match.matchId });
+  assert.equal((await rejected(host, "match:end", { ...end, round: 2 })).code, "STALE_ROUND");
   const finished = event(host.socket, "match:state", ({ match: state }) => state.phase === "finished");
-  host.socket.emit("match:end", { matchId: match.matchId });
+  host.socket.emit("match:end", end);
   const result = (await finished).match;
   assert.equal(result.historyOffset, 1);
   assert.equal(result.completedRounds, 1);

@@ -19,14 +19,14 @@ export function createMatchController(io, logger, registry) {
     turnTimers.delete(roomCode);
   }
 
-  // Coalesce simultaneous first votes into one roster refresh. Any immediate
+  // Coalesce simultaneous participation or acknowledgement updates. Any immediate
   // broadcast (including closure) supersedes the pending snapshot.
-  const pendingVotes = new WeakMap();
+  const pendingUpdates = new WeakMap();
 
   function publish(room, recipient = null) {
-    if (!recipient && pendingVotes.has(room)) {
-      clearImmediate(pendingVotes.get(room));
-      pendingVotes.delete(room);
+    if (!recipient && pendingUpdates.has(room)) {
+      clearImmediate(pendingUpdates.get(room));
+      pendingUpdates.delete(room);
     }
     if (!room.match) return;
     const match = room.match;
@@ -49,6 +49,15 @@ export function createMatchController(io, logger, registry) {
         socket.data.matchHistory = { matchId: match.matchId, count: match.history.length };
       }
     }
+  }
+
+  function queueUpdate(room) {
+    if (pendingUpdates.has(room)) return;
+    const { match } = room;
+    pendingUpdates.set(room, setImmediate(() => {
+      pendingUpdates.delete(room);
+      if (room.match === match) publish(room);
+    }));
   }
 
   function scheduleTurn(room) {
@@ -130,11 +139,8 @@ export function createMatchController(io, logger, registry) {
       } else if (payload.choiceVersion > 0) {
         // A revision changes only the sender's private fields.
         publish(room, player);
-      } else if (!pendingVotes.has(room)) {
-        pendingVotes.set(room, setImmediate(() => {
-          pendingVotes.delete(room);
-          if (room.match === match) publish(room);
-        }));
+      } else {
+        queueUpdate(room);
       }
     }, logger);
 
@@ -149,13 +155,18 @@ export function createMatchController(io, logger, registry) {
     registerValidatedHandler(socket, "match:next", validateMatchRound, (payload) => {
       const { room, player, match } = memberMatch(socket, payload.matchId);
       acknowledgeRound(match, player.playerId, payload);
-      publish(room);
-      scheduleTurn(room);
+      if (match.phase === "reveal") {
+        queueUpdate(room);
+      } else {
+        publish(room);
+        scheduleTurn(room);
+      }
     }, logger);
 
-    registerValidatedHandler(socket, "match:end", validateMatchIdentity, ({ matchId }) => {
+    registerValidatedHandler(socket, "match:end", validateMatchRound, ({ matchId, round }) => {
       const { room, match } = memberMatch(socket, matchId);
       requireRoomHost(registry, socket.id);
+      if (round !== match.round) throw new ValidationError("This reveal has ended.", "STALE_ROUND");
       endMatch(match);
       publish(room);
       scheduleTurn(room);

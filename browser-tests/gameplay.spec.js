@@ -27,11 +27,11 @@ async function openMatch(browser, rounds = "1", beforeNavigation = async () => {
     await page.locator("#join-room-form button").click();
     await expect(page.locator("#waiting-room-code")).toHaveText(code);
   }
-  await host.locator("#rounds-choice").selectOption("custom");
-  await host.locator("#custom-rounds").fill(rounds);
+  await host.locator("#rounds-choice").selectOption(rounds === null ? "unlimited" : "custom");
+  if (rounds !== null) await host.locator("#custom-rounds").fill(rounds);
   if (timerSeconds) await host.locator("#turn-timer-choice").selectOption(String(timerSeconds));
   await host.locator("#save-match-settings").click();
-  await expect(host.locator("#room-rounds")).toHaveText(rounds);
+  await expect(host.locator("#room-rounds")).toHaveText(rounds ?? "Unlimited");
   for (const { page } of players) {
     await page.locator("#room-ready-toggle").click();
     await expect(page.locator("#room-ready-toggle")).toHaveText("Mark not ready");
@@ -454,6 +454,30 @@ test("a lone submission decides the vote without awarding a pair or announcing a
       await expect(page.locator("#game-standings tbody tr").first().locator("td").nth(3)).toHaveText("—");
       await expect(page.locator("#game-history tbody tr").first().locator("td")).toHaveText(["Host", "Cooperate", "—", "0"]);
       await expect(page.locator("#game-history tbody tr").last().locator("td")).toHaveText(["Guest", "Abstained", "—", "0"]);
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});
+
+test("unlimited reveal shows final moves and only the host can finish", async ({ browser }) => {
+  const players = await openMatch(browser, null, undefined, null, ["Host", "Guest"]);
+  const [host, guest] = players.map(({ page }) => page);
+  try {
+    await host.locator("#game-cooperate").click();
+    await guest.locator("#game-defect").click();
+    await expect(host.locator("#game-close")).toBeEnabled();
+    await expect(host.locator("#game-standings")).not.toContainText("Defect");
+    await host.locator("#game-close").click();
+    await expect(guest.locator("#game-end")).toBeHidden();
+    await guest.locator("#game-next").click();
+    await expect(host.locator("#game-standings")).toContainText("Defect · Ready");
+    await host.locator("#game-end").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-result")).toContainText("Winner — Guest");
+      await expect(page.locator("#game-standings")).toContainText("Cooperate");
+      await expect(page.locator("#game-next")).toBeHidden();
+      await expect(page.locator("#game-history-round option")).toHaveCount(1);
     }
   } finally {
     await closePlayers(players);

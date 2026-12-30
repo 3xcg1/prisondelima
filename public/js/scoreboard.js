@@ -21,8 +21,13 @@ export function renderStandings(body, match, playerId) {
   const latest = match.history.at(-1);
   for (const player of [...match.players].sort((left, right) => left.rank - right.rank)) {
     let status = player.submitted ? "Submitted" : "Choosing";
-    if (match.phase === "reveal") status = player.acknowledged ? "Ready for next round" : "Viewing reveal";
-    if (["finished", "aborted"].includes(match.phase)) status = "Match ended";
+    if (match.phase === "reveal" || match.phase === "finished") {
+      const move = latest.choices[player.playerId];
+      status = move ? formatMove(move) : "Abstained";
+      if (match.phase === "reveal" && player.acknowledged) status += " · Ready";
+    } else if (match.phase === "aborted") {
+      status = "Match ended";
+    }
     const points = latest?.points[player.playerId];
     const delta = points == null ? "—" : points > 0 ? `+${points}` : "0";
     appendTableRow(body, [player.rank, `${player.displayName}${player.playerId === playerId ? " (you)" : ""}`,
