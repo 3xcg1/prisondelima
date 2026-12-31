@@ -45,18 +45,18 @@ export function createMatchController(io, logger, registry) {
         if (!socket) continue;
         const previous = socket.data.matchHistory;
         const historyOffset = previous?.matchId === match.matchId ? previous.count : 0;
-        socket.emit("match:state", { match: serializeFor(player.playerId, { historyOffset }) });
+        socket.emit("match:state", { match: serializeFor(player.playerId, { historyOffset, hostPlayerId: room.hostPlayerId }) });
         socket.data.matchHistory = { matchId: match.matchId, count: match.history.length };
       }
     }
   }
 
-  function queueUpdate(room) {
+  function queueUpdate(room, recipient = null) {
     if (pendingUpdates.has(room)) return;
     const { match } = room;
     pendingUpdates.set(room, setImmediate(() => {
       pendingUpdates.delete(room);
-      if (room.match === match) publish(room);
+      if (room.match === match) publish(room, recipient);
     }));
   }
 
@@ -134,13 +134,12 @@ export function createMatchController(io, logger, registry) {
     registerValidatedHandler(socket, "match:choose", validateMatchChoice, (payload) => {
       const { room, player, match } = memberMatch(socket, payload.matchId);
       submitChoice(match, player.playerId, payload, checkDeadline(room));
-      if (match.choices.size === match.players.length && payload.choiceVersion === 0) {
-        publish(room);
-      } else if (payload.choiceVersion > 0) {
-        // A revision changes only the sender's private fields.
-        publish(room, player);
-      } else {
-        queueUpdate(room);
+      // Never notify unrelated guests, even with a redacted packet. Its timing
+      // would still announce that someone submitted.
+      publish(room, player);
+      if (payload.choiceVersion === 0 && player.playerId !== room.hostPlayerId) {
+        const host = room.players.find(member => member.playerId === room.hostPlayerId);
+        if (host) queueUpdate(room, host);
       }
     }, logger);
 

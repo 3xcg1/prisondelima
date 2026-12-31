@@ -65,28 +65,30 @@ export function bindGame(socket, showPhase = () => {}) {
     if (opening) panel.focus();
     const unavailable = !socket.connected || recovering || pending !== null;
     const choosing = match.phase === "choosing";
-    const allVoted = choosing && match.players.every((player) => player.submitted);
+    const host = isHost();
+    panel.classList.toggle("guest-view", !host);
+    const allVoted = host && choosing && match.players.every((player) => player.submitted);
     panel.dataset.phase = match.phase;
     find("#decision-title").textContent = terminal() ? "Results" : choosing ? "Your choice" : "Round results";
     find(".game-actions").hidden = !choosing;
     cooperate.setAttribute("aria-pressed", String(match.ownChoice === "cooperate"));
     defect.setAttribute("aria-pressed", String(match.ownChoice === "defect"));
-    find("#host-controls").hidden = !isHost() || !choosing;
+    find("#host-controls").hidden = !host || !choosing;
     find("#close-hint").textContent = !allVoted ? "Waiting for everyone to vote." :
       match.deadline === null ? "Close the round when ready." : "Close now or let the timer run.";
     find("#game-result").hidden = !terminal();
-    voted.hidden = !isHost() || !allVoted;
-    closeRound.hidden = !isHost() || !choosing;
-    closeRound.disabled = unavailable || !allVoted;
+    voted.hidden = !host || !allVoted;
+    closeRound.hidden = !host || !choosing;
+    closeRound.disabled = closeRound.hidden || unavailable || !allVoted;
     cooperate.disabled = unavailable || !choosing || match.ownChoice === "cooperate";
     defect.disabled = unavailable || !choosing || match.ownChoice === "defect";
     next.hidden = match.phase !== "reveal";
     next.disabled = unavailable || ownPlayer().acknowledged;
     next.textContent = ownPlayer().acknowledged ? "Waiting for all players" : "Next round";
-    end.hidden = !(isHost() && match.settings.rounds === null && match.phase === "reveal");
-    end.disabled = unavailable;
-    back.hidden = !terminal() || !isHost();
-    back.disabled = unavailable;
+    end.hidden = !(host && match.settings.rounds === null && match.phase === "reveal");
+    end.disabled = end.hidden || unavailable;
+    back.hidden = !terminal() || !host;
+    back.disabled = back.hidden || unavailable;
     const total = match.settings.rounds;
     const roundLabel = `Round ${match.round}${total === null ? " · Unlimited" : " of " + total}`;
     find("#game-round").textContent = terminal()
@@ -108,7 +110,7 @@ export function bindGame(socket, showPhase = () => {}) {
     if (["reveal", "finished"].includes(match.phase) && match.history.at(-1)?.outcome === "no_decision") {
       notice.textContent = "No Decision. Scores unchanged. " + notice.textContent;
     }
-    renderStandings(find("#game-standings tbody"), match, playerId);
+    renderStandings(find("#game-standings tbody"), match, playerId, host);
     find("#game-summary").hidden = !terminal();
     if (terminal()) {
       renderSummary(find("#game-statistics"), match);
@@ -124,7 +126,7 @@ export function bindGame(socket, showPhase = () => {}) {
       } else if (!match.history.some(round => round.votes.cooperate + round.votes.defect >= 2)) {
         result.textContent = "No pairwise scores. Fewer than two players submitted in each round.";
       } else {
-        result.textContent = `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${isHost() ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
+        result.textContent = `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${host ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
       }
     }
     const historyPanel = find("#game-history-section");

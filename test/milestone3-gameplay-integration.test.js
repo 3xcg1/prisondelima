@@ -134,6 +134,7 @@ test("only the host can close a fully submitted round and reveal the latest priv
   assert.equal((await rejected(host, "match:close", request)).code, "VOTES_INCOMPLETE");
   await rejected(host, "match:close", { ...request, score: 1 });
   await rejected(host, "match:choose", { ...request, choice: "defect", choiceVersion: -1 });
+  const initial = guest.latest;
   const ready = event(host.socket, "match:state", ({ match }) => match.players.every(p => p.submitted));
   choose(host, "cooperate");
   choose(guest, "cooperate");
@@ -142,7 +143,10 @@ test("only the host can close a fully submitted round and reveal the latest priv
   const publicSnapshotCount = host.snapshots.length;
   const edited = event(guest.socket, "match:state", ({ match }) => match.ownChoiceVersion === 2);
   guest.socket.emit("match:choose", { ...request, choice: "defect", choiceVersion: 1 });
-  assert.equal((await edited).match.ownChoice, "defect");
+  const { match: privateEdit } = await edited;
+  assert.equal(privateEdit.ownChoice, "defect");
+  assert.equal(privateEdit.revision, initial.revision);
+  assert.deepEqual(privateEdit.players.filter(p => "submitted" in p).map(p => p.playerId), [guest.playerId]);
   assert.equal((await rejected(guest, "match:choose", { ...request, choice: "cooperate" })).code, "STALE_CHOICE");
   assert.ok(host.snapshots.every(m => !JSON.stringify(m).includes('"defect"') && m.history.length === 0));
   const final = [host, guest].map(p => event(p.socket, "match:state", ({ match }) => match.phase === "finished"));
@@ -182,9 +186,13 @@ test("three active players resolve every pair, share final results, and can retu
 
 test("twenty active players keep choices hidden through submission nineteen and resolve exactly once", async (t) => {
   const { players } = await matchRoom(t, 20);
-  const beforeFinal = event(players[19].socket, "match:state", ({ match }) => match.players.filter((player) => player.submitted).length === 19);
+  const beforeFinal = event(players[0].socket, "match:state", ({ match }) => match.players.filter((player) => player.submitted).length === 19);
   for (const player of players.slice(0, 19)) choose(player, "cooperate");
-  const { match: hidden } = await beforeFinal;
+  const { match: hostView } = await beforeFinal;
+  assert.equal(hostView.players.filter(p => p.submitted).length, 19);
+  const hidden = players[19].latest;
+  assert.equal(players[19].snapshots.length, 1, "an idle guest receives no participation updates");
+  assert.equal(hidden.players.filter(p => Object.hasOwn(p, "submitted")).length, 1);
   assert.equal(hidden.phase, "choosing");
   assert.equal(hidden.history.length, 0);
   assert.equal(hidden.ownChoice, null);
@@ -275,6 +283,7 @@ test("a disconnected player resumes the same deadline and editable choice with p
   const identity = await resumed;
   const { match } = await recovered;
   assert.equal(identity.playerId, guest.playerId);
+  assert.deepEqual(match.players.filter(p => Object.hasOwn(p, "submitted")).map(p => p.playerId), [guest.playerId]);
   assert.notEqual(identity.reconnectToken, guest.reconnectToken);
   assert.equal(match.matchId, original.matchId);
   assert.deepEqual(match.settings, original.settings);
@@ -439,7 +448,7 @@ test("a host disconnect does not suspend the round or grant guests closure", asy
   const offline = event(guest.socket, "room:updated", ({ room }) => room.players.some(p => !p.connected));
   host.socket.close();
   await offline;
-  const ready = event(guest.socket, "match:state", ({ match }) => match.players.every(p => p.submitted));
+  const ready = event(guest.socket, "match:state", ({ match }) => match.ownChoice === "cooperate");
   choose(guest, "cooperate");
   assert.equal((await ready).match.deadline, deadline);
   assert.equal((await rejected(guest, "match:close", { matchId, round })).code, "FORBIDDEN");

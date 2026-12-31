@@ -17,7 +17,7 @@
 
 ## Active Game host controls
 
-When every participant has submitted, show the host **“All players have voted”** and enable early closure. The host can close the round or leave the timer running. Choices remain editable until closure. This message gives no vote breakdown. D07 governs visibility of individual submission progress.
+When every participant has submitted, show the host **“All players have voted”** and enable early closure. The host can close the round or leave the timer running. Choices remain editable until closure. This message gives no vote breakdown. In the current implementation, only the host can inspect individual submission status through More columns. Guests see their own confirmed choice and the roster size. Neither the compact nor the expanded guest view indicates who else has voted, how many have voted or whether everyone has voted. Refresh preserves that boundary. After closure everyone sees the same locked moves and points.
 
 ## Navigation and reveal
 
@@ -41,6 +41,6 @@ The desktop and mobile visual direction is approved. The desktop layout places d
 
 ## Implemented play and completion
 
-The live screen shows a checked, pressed choice after server confirmation. The host sees whether the timer can continue. The current player's leaderboard row is highlighted. The caption identifies the last scored round and mode. More columns exposes submission status and the win, tie and loss counts. Reveals show locked choices in the leaderboard. History is initially collapsed during play.
+The live screen shows a checked, pressed choice after server confirmation. The host sees whether the timer can continue. The current player's leaderboard row is highlighted. The caption identifies the last scored round and mode. More columns shows win, tie and loss counts. During voting the host also sees submission status. Reveals show locked choices in the leaderboard. History is initially collapsed during play.
 
 Finishing or aborting switches to the completion view. Decisions disappear, history opens and the final standings and statistics remain available. An interruption shows completed rounds only and never declares a winner. The host can return the room to the lobby. A new match resets score details, history selection and choice state. Tables scroll within their own containers on narrow screens.

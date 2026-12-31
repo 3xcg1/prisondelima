@@ -58,13 +58,15 @@ test("20 WebSocket players share two reveals, return to waiting and close the ro
       const reveals = [];
       for (const round of [1, 2]) {
         const choices = ids.map((_, i) => (i + round) % 2 ? "cooperate" : "defect");
-        const locked = all("match:state", ({ match }) => match.round === round &&
-          match.players.filter(p => p.submitted).length === 19);
+        const locked = Promise.all(sockets.slice(0, 19).map((socket, i) =>
+          receive(socket, "match:state", ({ match }) => match.round === round &&
+            (i === 0 ? match.players.filter(p => p.submitted).length === 19 : match.ownChoiceVersion === 1))));
         const choose = (i) => sockets[i].emit("match:choose", { matchId, round, choice: choices[i] });
         for (let i = 0; i < 19; i++) choose(i);
         const privateViews = (await locked).every(({ match }, i) =>
           match.phase === "choosing" && match.history.length === 0 && match.historyOffset === round - 1 &&
-          match.ownChoice === (i === 19 ? null : choices[i]) && !("choices" in match) &&
+          match.ownChoice === choices[i] &&
+          (i === 0 || match.players.every(p => ("submitted" in p) === (p.playerId === ids[i]))) && !("choices" in match) &&
           match.players.every(p => !("choice" in p) && !("ownChoice" in p)));
         const revealed = phase(round === 1 ? "reveal" : "finished", round);
         const full = receive(host, "match:state", ({ match }) => match.round === round &&

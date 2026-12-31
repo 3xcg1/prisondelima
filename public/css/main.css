@@ -207,6 +207,7 @@ body:is([data-page="game"], [data-page="completion"]) #session-code { display: i
 .live-scores .table-scroll { max-height: 26rem; margin: .85rem 0; }
 .live-scores th { position: sticky; top: 0; }
 #game-standings:not(.expanded) :is(th,td):nth-child(n+6) { display: none; }
+#game-panel[data-phase="choosing"].guest-view #game-standings :is(th,td):nth-child(3),
 #game-panel[data-phase="choosing"] #game-standings:not(.expanded) :is(th,td):nth-child(3) { display: none; }
 #game-panel:is([data-phase="finished"],[data-phase="aborted"]) .play-grid { grid-template-columns: minmax(0, 1fr); }
 #game-panel > :is(details, .card) { margin-top: 1rem; }

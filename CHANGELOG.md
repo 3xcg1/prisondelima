@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Guest submission privacy
+
+- Restrict open-round participation indicators to the host and each player's own confirmation. Keep other guests' progress out of expanded standings, reconnect snapshots and shared revision counts.
+- Disable hidden host actions and test the host and guest views before and after reveal.
+
 ## M3.5 — Active Game and Match Completion
 
 - Show decisions beside standings on desktop and above them on mobile. Identify the selected choice, local player and last scored round. Keep detailed leaderboard columns and round history available.

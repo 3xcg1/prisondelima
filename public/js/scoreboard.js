@@ -16,11 +16,12 @@ export function formatMove(choice) {
   return "Hidden";
 }
 
-export function renderStandings(body, match, playerId) {
+export function renderStandings(body, match, playerId, host = false) {
   body.replaceChildren();
   const latest = match.history.at(-1);
   for (const player of [...match.players].sort((left, right) => left.rank - right.rank)) {
-    let status = player.submitted ? "Submitted" : "Choosing";
+    let status = null;
+    if (host || player.playerId === playerId) status = player.submitted ? "Submitted" : "Choosing";
     if (match.phase === "reveal" || match.phase === "finished") {
       const move = latest.choices[player.playerId];
       status = move ? formatMove(move) : "Abstained";

@@ -104,7 +104,10 @@ test("nineteen submissions do not reveal and snapshots expose only the recipient
   assert.equal(match.phase, "choosing");
   assert.equal(waiting.history.length, 0);
   assert.equal(waiting.ownChoice, null);
-  assert.equal(waiting.players.filter((player) => player.submitted).length, 19);
+  assert.deepEqual(waiting.players.filter(p => Object.hasOwn(p, "submitted")).map(p => p.playerId), ["p19"]);
+  assert.equal(waiting.players[19].submitted, false);
+  const host = serializeMatch(match, "p0", { hostPlayerId: "p0" });
+  assert.equal(host.players.filter(p => p.submitted).length, 19);
   assert.equal(JSON.stringify(waiting).includes('"cooperate"'), false);
   assert.equal(JSON.stringify(waiting).includes('"defect"'), false);
   assert.equal(serializeMatch(match, "p0").ownChoice, "defect");
@@ -559,4 +562,17 @@ test("team awards accumulate once across rounds at 2, 3 and 20 players and survi
       assert.equal(match.history[1].teamResults[0].votes.defect, 1);
     }
   }
+});
+
+test("guest snapshots do not disclose a peer's first submission or revisions", () => {
+  const match = matchWith(3);
+  const guest = () => serializeMatch(match, "p1", { hostPlayerId: "p2" });
+  const original = guest();
+  submitChoice(match, "p0", { round: 1, choice: "cooperate" }, 1100);
+  assert.deepEqual(guest(), original);
+  submitChoice(match, "p0", { round: 1, choice: "defect", choiceVersion: 1 }, 1200);
+  assert.deepEqual(guest(), original);
+  const host = serializeMatch(match, "p2", { hostPlayerId: "p2" });
+  assert.deepEqual(host.players.map(p => p.submitted), [true, false, false]);
+  assert.equal(JSON.stringify(host).includes('"defect"'), false);
 });

@@ -189,8 +189,9 @@ export function submitChoice(match, playerId, { round, choice, choiceVersion = 0
     throw new ValidationError("Your choice has changed. Check your current selection.", "STALE_CHOICE");
   }
   match.choices.set(playerId, choice);
+  // Private edits advance only the sender's version. A shared counter would
+  // disclose other submissions on the next acknowledgement or reconnect.
   match.choiceVersions.set(playerId, choiceVersion + 1);
-  match.revision += 1;
   return match;
 }
 
@@ -283,7 +284,7 @@ export function serializeMatch(match, playerId, options = {}) {
   return projectMatch(match, playerId, options);
 }
 
-function projectMatch(match, playerId, { historyOffset = 0 } = {}, ranks) {
+function projectMatch(match, playerId, { historyOffset = 0, hostPlayerId } = {}, ranks) {
   requirePlayer(match, playerId);
   const completedRounds = match.history.length;
   if (!Number.isInteger(historyOffset) || historyOffset < 0 || historyOffset > completedRounds) {
@@ -300,7 +301,8 @@ function projectMatch(match, playerId, { historyOffset = 0 } = {}, ranks) {
     players: match.players.map((player, index) => ({
       playerId: player.playerId,
       displayName: player.displayName,
-      submitted: match.choices.has(player.playerId),
+      ...(playerId === hostPlayerId || playerId === player.playerId
+        ? { submitted: match.choices.has(player.playerId) } : {}),
       acknowledged: match.acknowledged.has(player.playerId),
       score: player.score,
       rank: ranks[index],

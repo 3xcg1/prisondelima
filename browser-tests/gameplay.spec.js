@@ -572,3 +572,60 @@ test("active session wins over navigation, then interrupted completion restores 
     await closePlayers(players);
   }
 });
+
+test("only the host sees submission progress, including expanded mobile standings and recovery", async ({ browser }, testInfo) => {
+  const players = await openMatch(browser, "2", async (page, index) => {
+    if (index === 1) await page.setViewportSize({ width: 390, height: 844 });
+  });
+  const [host, mobile, desktop] = players.map(p => p.page);
+  const checkGuest = async page => {
+    await expect(page.locator("#host-controls")).toBeHidden();
+    await expect(page.locator("#game-voted")).toBeHidden();
+    for (const id of ["game-close", "game-return", "game-end"]) {
+      await expect(page.locator("#" + id)).toBeHidden();
+      await expect(page.locator("#" + id)).toBeDisabled();
+    }
+    const board = page.locator("#game-standings");
+    await expect(board.locator(".own-score")).toHaveCount(1);
+    await expect(board.locator("th").nth(2)).toBeHidden();
+    await expect(board.locator("tbody tr:not(.own-score) td:nth-child(3)")).toHaveText(["—", "—"]);
+    await expect(page.locator("#game-count")).toHaveText("3 players");
+    await expect(page.locator("#game-vote-result")).toBeHidden();
+  };
+  try {
+    await host.locator("#game-defect").click();
+    await expect(host.locator("#game-defect")).toHaveAttribute("aria-pressed", "true");
+    await expect(host.locator("#game-close")).toBeDisabled();
+    await host.locator("#score-details").click();
+    for (const guest of [desktop, mobile]) {
+      await checkGuest(guest);
+      await guest.locator("#score-details").click();
+      await checkGuest(guest);
+    }
+    await mobile.locator("#game-cooperate").click();
+    await expect(host.locator("#game-standings .own-score")).toContainText("Submitted");
+    await expect(host.locator("#game-standings tbody td:nth-child(3)")).toHaveText(["Submitted", "Submitted", "Choosing"]);
+    await desktop.locator("#game-defect").click();
+    await expect(host.locator("#game-voted")).toBeVisible();
+    await expect(host.locator("#game-close")).toBeEnabled();
+    await host.screenshot({ path: testInfo.outputPath("host-progress.png"), fullPage: true });
+    await desktop.screenshot({ path: testInfo.outputPath("guest-expanded.png"), fullPage: true });
+    await mobile.reload();
+    await expect(mobile.locator("#game-cooperate")).toHaveAttribute("aria-pressed", "true");
+    await mobile.screenshot({ path: testInfo.outputPath("guest-mobile.png"), fullPage: true });
+    await mobile.locator("#score-details").click();
+    await checkGuest(mobile);
+    await checkGuest(desktop);
+    await mobile.locator("#game-defect").click();
+    await expect(mobile.locator("#game-defect")).toHaveAttribute("aria-pressed", "true");
+    await host.locator("#game-close").click();
+    for (const { page } of players) {
+      await expect(page.locator("#game-standings th").nth(2)).toBeVisible();
+      await expect(page.locator("#game-standings tbody td:nth-child(3)")).toHaveText(["Defect", "Defect", "Defect"]);
+      await expect(page.locator("#score-caption")).toContainText("Scores through round 1");
+      await expect(page.locator("#game-standings .own-score td").nth(3)).toHaveText("+2");
+    }
+  } finally {
+    await closePlayers(players);
+  }
+});
