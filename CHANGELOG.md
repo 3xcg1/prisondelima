@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Capacity evaluation
+
+- Measure all scoring modes across six room sizes and exercise concurrent deadlines in two 60-player rooms. Verify scores and history after every guest reconnects.
+- Check 1,000-round mobile history for each mode with production-length player IDs. Keep existing operational limits. See the [capacity decision](docs/pre-m4-architecture-review.md#m35-11-capacity-decision).
+
 ## M3.5 — Collective and hybrid scoring
 
 - Add explicit two-team selection to the existing host form. Validate the full roster at save and start. Individual pairwise remains the default.

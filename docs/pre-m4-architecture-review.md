@@ -126,3 +126,60 @@ Run `node scripts/measure-room.js 60 20` for a 20-round match. The optional seco
 The local Chromium capacity test injects a serialized 60-player, 1,000-round engine snapshot into the existing game renderer at 360 × 800. One run measured 2,550,023 JSON bytes and 28 ms for rendering and layout, excluding transport and parsing. It checks all standings, selectable history, 59 opponents and last-round points after selecting the first round. Network transfer on slower connections remains a risk.
 
 For a simultaneous recovery trial, pass the number of reconnecting guests as a third argument, e.g. `node scripts/measure-room.js 60 20 59`. The host remains connected. After 20 rounds all guests disconnect and reconnect concurrently. Every client must recover the original match ID and exact history. In one local trial per size, restoring all guests took 5, 29, 94, 162, 263 and 622 ms in rooms of 2, 8, 20, 32, 40 and 60 respectively. The largest run used 138,867,412 bytes of match state over the full trial and peaked at 186,348 KiB combined RSS.
+
+### M3.5-11 capacity decision
+
+**Keep the default at 20. Do not expand the configured ceiling of 32.** Local correctness and recovery checks passed for the current interface. The 40- and 60-player rows use the synthetic registry override only. No hosted or independent-device claim follows from this evidence.
+
+The local checks require exact choices after revision, scores and cumulative totals on every recipient, consistent history, and complete restoration for every returning guest. Ordinary event waits time out after 15 seconds. The probe also checks that the recovery burst finishes within the server's 30-second reconnect window. Timed results must arrive at or after the authoritative deadline and within the probe's 15-second allowance. These are functional checks. No approved p95, bandwidth, memory or browser latency budget is recorded. Final sign-off against those budgets and the M3.5-10 screens remains open. Repeat the browser checks on those screens before closing M3.5-12.
+
+#### Cross-mode results
+
+Node 24.16.0, loopback WebSockets, one fresh process per row. Run from the project root.
+
+```sh
+for n in 2 8 20 32 40 60; do
+  for mode in pairwise collective hybrid; do
+    node scripts/measure-room.js "$n" 20 "$((n-1))" "$mode" || exit 1
+  done
+done
+node scripts/measure-room.js 60 1 59 hybrid deadlines
+npm run test:browser -- browser-tests/capacity.spec.js
+```
+
+Each trial uses 20 rounds with one revision per player, 19 shared advances, then simultaneous recovery of every guest. In team modes, alternating seats form opposing teams so the revised choices produce team payouts of 5 and 0. Edit, close and advance are nearest-rank p95 milliseconds through the last recipient. Recovery is a single elapsed time in milliseconds including comparison of recovered history. Messages and bytes cover all delivered `match:state` JSON payloads in the run, including recovery. They exclude transport framing and lobby traffic. Peak RSS includes server and clients together.
+
+| Players | Mode | Edit | Close | Advance | Recover | Messages | Bytes | Peak KiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | pairwise | 2 | 2 | 1 | 7 | 162 | 168,110 | 80,508 |
+| 2 | collective | 2 | 1 | 1 | 8 | 162 | 199,418 | 80,476 |
+| 2 | hybrid | 3 | 1 | 1 | 5 | 162 | 198,770 | 80,112 |
+| 8 | pairwise | 4 | 2 | 2 | 21 | 675 | 2,144,426 | 90,332 |
+| 8 | collective | 4 | 2 | 3 | 28 | 675 | 2,509,062 | 89,400 |
+| 8 | hybrid | 5 | 2 | 2 | 25 | 675 | 2,527,406 | 89,852 |
+| 20 | pairwise | 9 | 4 | 6 | 78 | 1,809 | 13,378,239 | 93,772 |
+| 20 | collective | 10 | 4 | 4 | 85 | 1,809 | 15,493,593 | 95,424 |
+| 20 | hybrid | 9 | 4 | 5 | 119 | 1,809 | 15,673,797 | 95,164 |
+| 32 | pairwise | 16 | 9 | 8 | 158 | 3,087 | 35,575,732 | 118,280 |
+| 32 | collective | 15 | 7 | 10 | 145 | 3,087 | 41,046,548 | 118,732 |
+| 32 | hybrid | 15 | 9 | 8 | 202 | 3,087 | 41,559,208 | 124,800 |
+| 40 | pairwise | 20 | 12 | 13 | 274 | 4,019 | 57,367,248 | 150,964 |
+| 40 | collective | 21 | 12 | 12 | 327 | 4,019 | 65,945,852 | 129,656 |
+| 40 | hybrid | 23 | 11 | 12 | 318 | 4,019 | 66,792,436 | 165,136 |
+| 60 | pairwise | 31 | 19 | 20 | 588 | 6,629 | 139,033,137 | 176,376 |
+| 60 | collective | 35 | 20 | 19 | 675 | 6,629 | 159,281,101 | 185,208 |
+| 60 | hybrid | 39 | 23 | 24 | 714 | 6,629 | 161,399,465 | 185,412 |
+
+#### Concurrent deadlines and long history
+
+Two 60-player hybrid rooms shared one server and started countdowns together. Their 30-second deadlines fell 33 ms apart. Both closed without host intervention. Last recipients received results 26 and 99 ms after deadline. The two groups of 59 guests recovered in 660 and 1,041 ms. Together the rooms delivered 4,138 state messages (86,364,820 bytes) and peaked at 200,056 KiB combined RSS.
+
+The 360 × 800 Chromium fixture uses 36-character IDs matching the length of live UUIDs. Earlier results used short synthetic IDs. One recovered snapshot contains all 1,000 rounds for 60 players. Render and layout timing starts after transfer to the browser, excluding network and JSON parsing. Each case checked 60 standings, history navigation, 59 opponents, first and last awards, cumulative points and horizontal fit.
+
+| Mode | Snapshot bytes | Render and layout (ms) |
+| --- | ---: | ---: |
+| Pairwise | 8,522,038 | 31.6 |
+| Collective | 11,069,335 | 22.1 |
+| Hybrid | 11,204,388 | 25.7 |
+
+The 60-player hybrid run delivered over ten times the state bytes of the 20-player hybrid run. A full 1,000-round hybrid recovery for 59 guests would require roughly 661 MB of uncompressed JSON at the measured snapshot size. That extrapolation was not a network test. Slow links, simultaneous large histories and hosting memory limits remain material risks.
