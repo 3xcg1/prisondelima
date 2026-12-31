@@ -6,15 +6,15 @@ An in-progress online multiplayer Prisoner's Dilemma game built with Node.js, Ex
 
 M1/M2 are protected by local checkpoint `dda3669`. M3 implements the approved Option C core with 2–20 active players in one shared match. Every participant plays every other participant with one hidden move per round. The server owns all pairwise scores, shared reveals, history, standings, deadlines and recovery.
 
-Gameplay is available in the lobby page after the existing countdown. Temporary network loss can restore the same player, round and latest move within 30 seconds. Server restart or redeployment ends affected sessions and permits fresh room creation. Match state is process-local.
+Home, Create Room, Join Room, Lobby, Active Game and Match Completion share one connection. The countdown switches everyone from the lobby to play. Temporary network loss can restore the same player, round and latest move within 30 seconds. Server restart or redeployment ends affected sessions and permits fresh room creation. Match state is process-local.
 
 Render Free staging preparation is included. Service creation, deployment and online multi-device acceptance await separate approval. Only the user performs GitHub pushes. Local test results and remaining acceptance are recorded in [M3 verification](docs/milestone-3-verification.md).
 
-## Planned gameplay and screens
+## Gameplay and screens
 
 [M3.5-03](docs/m3-gameplay-contract.md) lets players change their choice until closure. After everyone submits, the host sees “All players have voted” and can select **Close round** or let the timer run. Without a timer the host must close. The server reveals the latest accepted moves together. M3.5-04 records missing moves as abstentions. Only submitted pairs contribute individual points. A nonempty tied vote yields Defect. An empty vote records No Decision and awards zero without changing standings. M3.5-05 keeps the server deadline running through temporary disconnects. The configured room maximum remains 3–32, default 20.
 
-The [roadmap](TODO.md) tracks [M3.5 acceptance planning](docs/pre-m4-architecture-review.md#m35-01-acceptance-map) before M4. In **Match settings**, choose individual pairwise (default), collective or hybrid scoring. For either team mode, check Team 1 members and leave Team 2 members unchecked, then save. Both teams need at least one player. After membership changes, save the updated teams before starting. See the [scoring examples](docs/gameplay-rules.md#numerical-team-examples). The [screen plan](docs/interface-navigation.md) separates live play from M4 private analysis and group reports. Groups of 20–40 are an intended use case and 60 is a performance target. Current capacity has not increased.
+The [roadmap](TODO.md) tracks [M3.5 acceptance planning](docs/pre-m4-architecture-review.md#m35-01-acceptance-map) before M4. Choose individual pairwise (default), collective or hybrid scoring when creating a room or in **Match settings**. For either team mode, check Team 1 members and leave Team 2 members unchecked, then save. Both teams need at least one player. After membership changes, save the updated teams before starting. See the [scoring examples](docs/gameplay-rules.md#numerical-team-examples). The [screen plan](docs/interface-navigation.md) separates live play from M4 private analysis and group reports. Groups of 20–40 are an intended use case and 60 is a performance target. Current capacity has not increased.
 
 See the [project specification](PROJECT_SPEC.md) for scope and the [architecture review](docs/pre-m4-architecture-review.md) for the approved D01–D15 design and separate implementation dependencies.
 
@@ -31,7 +31,7 @@ cp .env.example .env
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The page should change from a connecting state to a connected state and display a server-assigned client ID.
+Open [http://localhost:3000](http://localhost:3000). Wait for **Connected to server** and choose **Create a room** or **Join a room**. To play locally, open a second independent browser session and join with the six-character code. Mark both players ready, then start as host.
 
 For development with Node's watch mode:
 

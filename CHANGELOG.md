@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Active Game and Match Completion
+
+- Show decisions beside standings on desktop and above them on mobile. Identify the selected choice, local player and last scored round. Keep detailed leaderboard columns and round history available.
+- Separate completion and interrupted outcomes from live controls. Restore the correct view after refresh and preserve host-controlled rematches.
+
 ## M3.5 — Navigation and room setup
 
 - Separate Home, Create Room, Join Room and Lobby on one connection. Restore authoritative room and match state before allowing entry actions.

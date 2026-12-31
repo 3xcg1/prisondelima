@@ -93,37 +93,51 @@
 
         </div>
         <section data-screen="game completion" class="card game-panel" id="game-panel" aria-labelledby="game-title" tabindex="-1" hidden>
-          <h2 id="game-title">Shared match</h2>
-          <p id="game-round"></p>
-          <progress id="game-progress" aria-label="Completed rounds" max="1" value="0"></progress>
-          <p id="game-notice" role="status" aria-live="polite"></p>
-          <p id="game-timer"></p>
-          <div class="game-actions" aria-label="Your choice">
-            <button class="action-link" id="game-cooperate" type="button" disabled>Cooperate</button>
-            <button class="action-link" id="game-defect" type="button" disabled>Defect</button>
+          <div class="round-heading">
+            <h2 id="game-title"><span id="game-round"></span></h2>
+            <strong id="game-timer"></strong>
           </div>
-          <p class="field-help">You can change your choice until the host closes the round or the timer expires. Missing choices count as abstentions. Only submitted pairs score. If nobody votes, everyone earns zero. The clock keeps running during disconnection. Reconnect within 30 seconds to recover your latest choice. Leaving or recovery expiry ends the match for everyone.</p>
-          <p id="game-voted" role="status" hidden>All players have voted</p>
-          <button class="action-link" id="game-close" type="button" hidden>Close round</button>
-          <button class="action-link" id="game-next" type="button" hidden>Next round</button>
-          <button class="action-link" id="game-end" type="button" hidden>End match</button>
-          <button class="action-link" id="game-return" type="button" hidden>Return to waiting room</button>
-          <h3>Leaderboard</h3>
+          <progress id="game-progress" aria-label="Completed rounds" max="1" value="0"></progress>
+          <div class="play-grid">
+            <section class="card decision-panel">
+              <h3 id="decision-title">Your choice</h3>
+              <p id="game-notice" role="status" aria-live="polite"></p>
+              <div class="game-actions" aria-label="Your choice">
+                <button class="action-link" id="game-cooperate" type="button" disabled>Cooperate</button>
+                <button class="action-link" id="game-defect" type="button" disabled>Defect</button>
+              </div>
+              <div id="host-controls">
+                <p id="game-voted" role="status" hidden>All players have voted</p>
+                <p id="close-hint" class="field-help"></p>
+                <button class="action-link" id="game-close" type="button" hidden>Close round</button>
+              </div>
+              <button class="action-link" id="game-next" type="button" hidden>Next round</button>
+              <button class="action-link" id="game-end" type="button" hidden>End match</button>
+              <p id="game-result"></p>
+              <button class="action-link" id="game-return" type="button" hidden>Return to waiting room</button>
+            </section>
+            <section class="card live-scores">
+              <div class="score-heading"><h3>Leaderboard</h3><span id="game-count"></span></div>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Match leaderboard">
             <table id="game-standings">
-              <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Choice status</th><th scope="col">Last round</th><th scope="col">Total</th><th scope="col">Rounds won</th><th scope="col">Tied</th><th scope="col">Lost</th></tr></thead>
+              <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Choice</th><th scope="col">Last round</th><th scope="col">Total</th><th scope="col">Rounds won</th><th scope="col">Tied</th><th scope="col">Lost</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
-          <section id="game-summary" aria-labelledby="game-summary-title" hidden>
-            <h3 id="game-summary-title">Match results</h3>
-            <p id="game-result"></p>
+              <div class="score-footer">
+                <p class="field-help" id="score-caption"></p>
+                <button type="button" id="score-details" aria-controls="game-standings" aria-expanded="false">More columns</button>
+              </div>
+            </section>
+          </div>
+          <section class="card" id="game-summary" aria-labelledby="game-summary-title" hidden>
+            <h3 id="game-summary-title">Match statistics</h3>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Player match statistics">
               <table><thead><tr><th scope="col">Player</th><th scope="col">Cooperate</th><th scope="col">Defect</th><th scope="col">Average points</th><th scope="col">Longest cooperation streak</th><th scope="col">Longest defection streak</th></tr></thead><tbody id="game-statistics"></tbody></table>
             </div>
           </section>
-          <section id="game-history-section" aria-labelledby="game-history-title" hidden>
-            <h3 id="game-history-title">Round history</h3>
+          <details class="card" id="game-history-section" hidden>
+            <summary>Round history</summary>
             <label for="game-history-round">Completed round</label>
             <select id="game-history-round"></select>
             <p id="game-vote-result" role="status"></p>
@@ -134,7 +148,12 @@
             <div class="table-scroll" tabindex="0" role="region" aria-label="Your pairwise results for this round">
               <table><thead><tr><th scope="col">Opponent</th><th scope="col">Their move</th><th scope="col">Your points</th><th scope="col">Their points</th></tr></thead><tbody id="game-pairs"></tbody></table>
             </div>
-          </section>
+          </details>
+          <details id="play-help">
+            <summary>How rounds work</summary>
+            <p>Revise your choice until the host closes the round or the timer expires. Missing choices abstain. Only submitted pairs earn individual points. Team members share the full team payoff. No votes means zero points for everyone.</p>
+            <p>The clock continues if you disconnect. Reconnect within 30 seconds. Leaving an active match or failing to reconnect ends it for everyone.</p>
+          </details>
         </section>
 
         <section class="card choice-panel" hidden data-screen="create-room" id="create-room" aria-labelledby="create-title" tabindex="-1">

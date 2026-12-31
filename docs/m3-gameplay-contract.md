@@ -1,5 +1,11 @@
 # M3 shared multiplayer gameplay
 
+## M3.5-08 through 10 session navigation
+
+Both entry paths load the [screen controller](interface-navigation.md#continuity). Name-only `room:create` requests still work. An optional `settings` object must include rounds, timer (`turnTimerSeconds`), visibility and `scoringMode`. The server validates all four before creating the room. Team assignments can only be saved in the lobby with actual member IDs. Creation does not bypass the roster checks at start.
+
+Room and match snapshots drive navigation, including recovery to `#completion` after interruption. Changing a fragment cannot send a match action or change membership.
+
 ## M3.5-07 leaderboard and progression
 
 On reveal the current leaderboard shows each final choice or abstention beside the round award and running total. Selecting older history does not replace these figures. The final finite round goes directly to the summary with this leaderboard still visible, including on No Decision.

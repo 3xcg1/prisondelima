@@ -178,3 +178,63 @@ body:is([data-page="lobby"], [data-page="game"], [data-page="completion"]) #room
   display: inline-block; background: transparent; color: #a12c40; margin: 0; padding: .65rem .1rem;
 }
 body:is([data-page="game"], [data-page="completion"]) #session-code { display: inline; font-size: .85rem; }
+
+#game-panel { background: transparent; box-shadow: none; border: none; padding: 0; }
+#game-panel:focus { outline: none; }
+.round-heading, .score-heading { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.round-heading h2 { margin: .4rem 0; font-size: clamp(1.4rem, 4vw, 2rem); }
+#game-timer { min-height: 0; font-size: clamp(1rem, 2vw, 1.35rem); white-space: nowrap; }
+#game-progress { height: .65rem; accent-color: #5045c7; }
+.play-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1rem; margin-top: 1.3rem; }
+#game-panel .card { min-width: 0; width: 100%; padding: clamp(1rem, 2.5vw, 1.5rem); }
+#game-panel h3 { margin: 0; font-size: 1.3rem; }
+#game-count, #game-panel .field-help, #game-notice { color: #596482; }
+#game-notice { margin: .6rem 0; font-weight: 400; min-height: 0; }
+.game-actions .action-link { margin: .5rem 0; border: 1px solid transparent; }
+.game-actions button[aria-pressed="true"] { opacity: 1; color: #4338ca; background: #f6f5ff; border-color: #6254ed; }
+.game-actions button[aria-pressed="true"]::before { content: "✓ "; }
+#host-controls { border-top: 1px solid #dce0ee; margin-top: 1rem; padding-top: 1rem; }
+#game-voted { font-weight: bold; color: #047857; margin: 0 0 .35rem; }
+.decision-panel .action-link:not(.game-actions button) { width: 100%; margin-top: 1rem; }
+#game-close, #game-next, #game-return { background: #5045c7; color: white; }
+#game-result { font-weight: 650; line-height: 1.55; }
+#game-count, #score-caption { font-size: .84rem; }
+#game-standings { font-size: .94rem; }
+#game-standings th { font-size: .82rem; background: white; color: #596482; }
+#game-standings :is(td,th):nth-child(n+4) { text-align: right; }
+#game-standings :is(td,th):nth-child(5) { font-weight: 700; }
+#game-standings .own-score { background: #efedff; color: #4338ca; }
+.live-scores .table-scroll { max-height: 26rem; margin: .85rem 0; }
+.live-scores th { position: sticky; top: 0; }
+#game-standings:not(.expanded) :is(th,td):nth-child(n+6) { display: none; }
+#game-panel[data-phase="choosing"] #game-standings:not(.expanded) :is(th,td):nth-child(3) { display: none; }
+#game-panel:is([data-phase="finished"],[data-phase="aborted"]) .play-grid { grid-template-columns: minmax(0, 1fr); }
+#game-panel > :is(details, .card) { margin-top: 1rem; }
+summary { cursor: pointer; font-weight: 700; }
+summary + * { margin-top: 1rem; }
+#play-help { padding: .5rem; font-size: .9rem; color: #596482; }
+@media (max-width: 46rem) {
+  .play-grid { grid-template-columns: minmax(0, 1fr); margin-top: .8rem; }
+  #game-standings :is(td,th) { padding: .65rem .35rem; }
+  .site-nav { gap: .35rem .65rem; }
+  .site-nav .status { order: 3; }
+  .site-nav #session-code { order: 4; }
+  .site-nav #room-leave { order: 2; }
+  #game-panel h3 { font-size: 1.2rem; }
+  #game-standings { font-size: .88rem; }
+}
+
+.score-footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+#score-details { padding: .5rem 0; background: transparent; border: none; font: inherit; font-size: .85rem; font-weight: 650; color: #4338ca; cursor: pointer; }
+.table-scroll :is(th,td) { overflow-wrap: normal; }
+.table-scroll td:first-child, #game-standings td:nth-child(2) { overflow-wrap: anywhere; }
+#game-standings.expanded, #game-summary table { min-width: 39rem; }
+#game-standings.expanded td:nth-child(2), #game-summary td:first-child { min-width: 7rem; }
+#game-history-section label { display: block; margin: 1rem 0 .5rem; }
+#game-history-section table { min-width: 21rem; }
+#game-history-section td:first-child { min-width: 5rem; }
+@media (max-width: 46rem) {
+  #game-standings:not(.expanded) :is(th, td) { font-size: .8rem; padding: .6rem .25rem; }
+  #game-standings:not(.expanded) td:nth-child(2) { min-width: 3.6rem; }
+  #game-standings:not(.expanded) th { font-size: .73rem; }
+}

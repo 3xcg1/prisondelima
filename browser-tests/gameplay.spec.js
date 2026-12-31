@@ -65,6 +65,12 @@ test("three browser players complete an all-pairs match and return together for 
   });
   try {
     const [host, second, third] = players.map(({ page }) => page);
+    const decisions = await host.locator(".decision-panel").boundingBox();
+    const standings = await host.locator(".live-scores").boundingBox();
+    expect(standings.x).toBeGreaterThanOrEqual(decisions.x + decisions.width);
+    const mobileChoices = await third.locator(".decision-panel").boundingBox();
+    const mobileScores = await third.locator(".live-scores").boundingBox();
+    expect(mobileScores.y).toBeGreaterThanOrEqual(mobileChoices.y + mobileChoices.height);
     await host.locator("#game-cooperate").focus();
     await host.locator("#game-cooperate").press("Enter");
     await expect(host.locator("#game-cooperate")).toBeDisabled();
@@ -531,3 +537,38 @@ for (const [mode, totals] of [["collective", ["5", "5", "0"]], ["hybrid", ["7.5"
     }
   });
 }
+
+test("active session wins over navigation, then interrupted completion restores and returns to lobby", async ({ browser }) => {
+  const players = await openMatch(browser, "2");
+  try {
+    const [host, second, third] = players.map(p => p.page);
+    await expect(host).toHaveURL(/#game$/);
+    await expect(host.locator("#waiting-room")).toBeHidden();
+    await host.locator("#game-cooperate").click();
+    await host.evaluate(() => { location.hash = "join-room"; });
+    await expect(host).toHaveURL(/#game$/);
+    await expect(host.locator("#game-cooperate")).toHaveAttribute("aria-pressed", "true");
+    await second.locator("#game-defect").click();
+    await third.locator("#game-cooperate").click();
+    await host.locator("#game-close").click();
+    await expect(host.locator("#game-history-section")).not.toHaveAttribute("open");
+    for (const { page } of players) await page.locator("#game-next").click();
+    await expect(host.locator("#game-round")).toHaveText("Round 2 of 2");
+    await third.locator("#room-leave").click();
+    await expect(third.locator('[data-screen="home"]')).toBeVisible();
+    await expect(host).toHaveURL(/#completion$/);
+    await expect(second.locator("#game-round")).toHaveText("Match interrupted");
+    await host.reload();
+    await expect(host.locator("#game-result")).toContainText("interrupted match");
+    await expect(host.locator("#game-history-round option")).toHaveCount(1);
+    await expect(host.locator("#game-cooperate")).toBeHidden();
+    await expect(host.locator("#game-standings .own-score")).toHaveCount(1);
+    await host.locator("#score-details").click();
+    await expect(host.locator("#game-standings th").last()).toBeVisible();
+    await host.locator("#game-return").click();
+    await expect(second).toHaveURL(/#lobby$/);
+    await expect(host.locator("#room-roster li")).toHaveCount(2);
+  } finally {
+    await closePlayers(players);
+  }
+});

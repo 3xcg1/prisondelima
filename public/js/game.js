@@ -16,6 +16,15 @@ export function bindGame(socket, showPhase = () => {}) {
   const historyChoice = find("#game-history-round");
   const progress = find("#game-progress");
   const timer = find("#game-timer");
+  const expandScores = find("#score-details");
+  const standings = find("#game-standings");
+  const setExpanded = expanded => {
+    standings.classList.toggle("expanded", expanded);
+    expandScores.setAttribute("aria-expanded", String(expanded));
+    expandScores.textContent = expanded ? "Fewer columns" : "More columns";
+    standings.parentElement.scrollLeft = 0;
+  };
+  expandScores.addEventListener("click", () => setExpanded(!standings.classList.contains("expanded")));
   let match = null;
   let room = null;
   let playerId = null;
@@ -35,8 +44,8 @@ export function bindGame(socket, showPhase = () => {}) {
     if (!match || panel.hidden) return;
     if (match.phase === "choosing" && match.deadline !== null) {
       const seconds = Math.max(0, Math.ceil((match.deadline - Date.now()) / 1000));
-      timer.textContent = seconds > 0 ? `Time remaining approximately ${seconds} seconds.` : "Deadline reached. Waiting for the server…";
-    } else timer.textContent = match.phase === "choosing" ? "No turn timer." : "";
+      timer.textContent = seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} left` : "Deadline reached. Waiting for the server…";
+    } else timer.textContent = match.phase === "choosing" ? "No timer" : "";
   };
 
   const renderHistory = () => {
@@ -57,6 +66,15 @@ export function bindGame(socket, showPhase = () => {}) {
     const unavailable = !socket.connected || recovering || pending !== null;
     const choosing = match.phase === "choosing";
     const allVoted = choosing && match.players.every((player) => player.submitted);
+    panel.dataset.phase = match.phase;
+    find("#decision-title").textContent = terminal() ? "Results" : choosing ? "Your choice" : "Round results";
+    find(".game-actions").hidden = !choosing;
+    cooperate.setAttribute("aria-pressed", String(match.ownChoice === "cooperate"));
+    defect.setAttribute("aria-pressed", String(match.ownChoice === "defect"));
+    find("#host-controls").hidden = !isHost() || !choosing;
+    find("#close-hint").textContent = !allVoted ? "Waiting for everyone to vote." :
+      match.deadline === null ? "Close the round when ready." : "Close now or let the timer run.";
+    find("#game-result").hidden = !terminal();
     voted.hidden = !isHost() || !allVoted;
     closeRound.hidden = !isHost() || !choosing;
     closeRound.disabled = unavailable || !allVoted;
@@ -70,9 +88,13 @@ export function bindGame(socket, showPhase = () => {}) {
     back.hidden = !terminal() || !isHost();
     back.disabled = unavailable;
     const total = match.settings.rounds;
-    const remaining = total === null ? "Unlimited rounds" : `${Math.max(0, total - match.history.length)} rounds remaining`;
-    find("#game-round").textContent = `Round ${match.round}${total === null ? "" : ` of ${total}`} · ${match.players.length} active players · ${remaining}`;
-    progress.hidden = total === null;
+    const roundLabel = `Round ${match.round}${total === null ? " · Unlimited" : " of " + total}`;
+    find("#game-round").textContent = terminal()
+      ? (match.phase === "aborted" ? "Match interrupted" : "Match complete") : roundLabel;
+    find("#game-count").textContent = `${match.players.length} players`;
+    const through = match.history.length ? "Scores through round " + match.history.length : "No completed rounds";
+    find("#score-caption").textContent = through + " · " + match.settings.scoringMode;
+    progress.hidden = terminal() || total === null;
     progress.max = total || 1;
     progress.value = match.history.length;
     if (!socket.connected || recovering) notice.textContent = "Connection interrupted. Restoring your match and latest choice…";
@@ -105,7 +127,13 @@ export function bindGame(socket, showPhase = () => {}) {
         result.textContent = `${leaders.length === 1 ? "Winner" : "Tied winners"} — ${leaders.join(", ")}. ${isHost() ? "Return everyone to the waiting room to play again." : "Waiting for the host to return everyone to the waiting room."}`;
       }
     }
-    find("#game-history-section").hidden = match.history.length === 0;
+    const historyPanel = find("#game-history-section");
+    historyPanel.hidden = match.history.length === 0;
+    if (historyPanel.hidden) historyPanel.open = false;
+    if (terminal() && historyPanel.dataset.completed !== match.matchId) {
+      historyPanel.open = true;
+      historyPanel.dataset.completed = match.matchId;
+    }
     // Completed rounds are sequential. A fresh page also fills the entire recovered history here.
     for (let index = historyChoice.length; index < match.history.length; index += 1) {
       const { round } = match.history[index];
@@ -115,7 +143,10 @@ export function bindGame(socket, showPhase = () => {}) {
     if (historyChoice.selectedIndex !== selectedIndex) historyChoice.selectedIndex = selectedIndex;
     renderHistory();
     updateTimer();
-    if (!timerInterval) timerInterval = setInterval(updateTimer, 500);
+    if (!choosing || match.deadline === null) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    } else if (!timerInterval) timerInterval = setInterval(updateTimer, 500);
   };
 
   const request = (event, payload, message) => {
@@ -174,6 +205,10 @@ export function bindGame(socket, showPhase = () => {}) {
       for (const entry of incoming.history) history.push(entry);
     }
     const snapshot = { ...incoming, history };
+    if (newMatch) {
+      setExpanded(false);
+      find("#play-help").open = false;
+    }
     if (newMatch || history.length < previousLength) historyChoice.replaceChildren();
     if (newMatch || history.length !== previousLength) selectedRound = history.at(-1)?.round ?? null;
     const ownSnapshot = snapshot.players.find((player) => player.playerId === playerId);

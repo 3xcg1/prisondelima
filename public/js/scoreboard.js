@@ -32,6 +32,7 @@ export function renderStandings(body, match, playerId) {
     const delta = points == null ? "—" : points > 0 ? `+${points}` : "0";
     appendTableRow(body, [player.rank, `${player.displayName}${player.playerId === playerId ? " (you)" : ""}`,
       status, delta, player.score, player.roundsWon, player.roundsTied, player.roundsLost], player.playerId);
+    if (player.playerId === playerId) body.lastElementChild.classList.add("own-score");
   }
 }
 

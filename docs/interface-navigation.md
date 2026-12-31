@@ -1,6 +1,6 @@
 # Screen navigation and report boundaries
 
-**Approved target.** M3.5 covers the live match screens. M4 covers private analysis and facilitator reporting. M3.5 acceptance mapping is complete. M3.5-08 and 09 use a shared document. M4 remains unstarted. See the [roadmap](../TODO.md) and [gameplay rules](gameplay-rules.md).
+**Approved target.** M3.5 covers the live match screens. M4 covers private analysis and facilitator reporting. M3.5 acceptance mapping is complete. M3.5-08 through 10 use a shared document. M4 remains unstarted. See the [roadmap](../TODO.md) and [gameplay rules](gameplay-rules.md).
 
 ## Screen responsibilities
 
@@ -33,8 +33,14 @@ Create Room sends optional validated rounds, timer, visibility and scoring mode 
 
 Use [D11–D12](pre-m4-architecture-review.md#decision-register) for progression and unlimited matches. The earlier five-second example does not establish the approved timing.
 
-## Active Game design proposal
+## Approved Active Game direction
 
 [Desktop host view](review/active-game-desktop.png) · [Mobile host view](review/active-game-mobile.png)
 
-These static examples await visual approval. The desktop layout places decisions and host controls next to current standings. Mobile stacks the same panels, keeping the timer and decision buttons first. The last-round column refers to completed play. Expand history for past decisions and pair results. Participant views omit host actions. The sample roster, choices and time are illustrative.
+The desktop and mobile visual direction is approved. The desktop layout places decisions and host controls next to current standings. Mobile stacks the same panels, keeping the timer and decision buttons first. The last-round column refers to completed play. Expand history for past decisions and pair results. Participant views omit host actions. The sample roster, choices and time are illustrative.
+
+## Implemented play and completion
+
+The live screen shows a checked, pressed choice after server confirmation. The host sees whether the timer can continue. The current player's leaderboard row is highlighted. The caption identifies the last scored round and mode. More columns exposes submission status and the win, tie and loss counts. Reveals show locked choices in the leaderboard. History is initially collapsed during play.
+
+Finishing or aborting switches to the completion view. Decisions disappear, history opens and the final standings and statistics remain available. An interruption shows completed rounds only and never declares a winner. The host can return the room to the lobby. A new match resets score details, history selection and choice state. Tables scroll within their own containers on narrow screens.
