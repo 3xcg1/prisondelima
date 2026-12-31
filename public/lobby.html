@@ -3,22 +3,28 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Lobby | Prisoner's Dilemma</title>
+    <title>Prisoner's Dilemma</title>
     <link rel="stylesheet" href="/css/main.css">
   </head>
   <body>
     <main class="page-shell">
       <div class="page-content">
-        <nav class="site-nav" aria-label="Main navigation">
-          <a class="back-link" href="/">← Home</a>
-        </nav>
-
-        <section class="card" aria-labelledby="page-title">
-          <p class="eyebrow">Multiplayer lobby · Testing version</p>
-          <h1 id="page-title">Start a room</h1>
-          <p id="connection-status" class="status" role="status">Connecting to the game server…</p>
+        <header class="site-nav" aria-label="Main navigation">
+          <strong class="brand">Prisoner's Dilemma</strong>
+          <span id="connection-status" class="status" role="status">Connecting…</span>
           <button class="action-link" id="connection-retry" type="button" hidden>Retry connection</button>
-
+          <a class="back-link" href="#home">← Home</a>
+          <span id="session-code"></span>
+          <button class="action-link" id="room-leave" type="button">Leave Room</button>
+        </header>
+        <p id="room-notice" class="room-notice" role="status" aria-live="polite"></p>
+        <section class="card" data-screen="recovering" tabindex="-1" hidden>
+          <h1>Restoring your session…</h1>
+        </section>
+        <section class="card" data-screen="home" tabindex="-1" hidden>
+          <p class="eyebrow">Shared multiplayer</p>
+          <h1 id="page-title">Prisoner's Dilemma</h1>
+          <p>Choose together, reveal together. Play with 2–20 people in one room.</p>
           <nav class="action-grid" aria-label="Room options">
             <a class="action-card" href="#create-room">
               <span class="action-card__title">Create a room</span>
@@ -28,17 +34,20 @@
               <span class="action-card__title">Join a room</span>
               <span>Join another player's room with its room code.</span>
             </a>
+            <div class="action-card analysis" aria-disabled="true">
+              <span class="action-card__title">Personal Analysis</span>
+              <span>Private match history and statistics · Coming later</span>
+            </div>
           </nav>
         </section>
 
+        <div data-screen="lobby" tabindex="-1" hidden>
         <section class="card waiting-room" id="waiting-room" aria-labelledby="waiting-room-title" tabindex="-1" hidden>
           <h2 id="waiting-room-title">Waiting room</h2>
           <p>Room code: <strong id="waiting-room-code"></strong></p>
-          <p id="room-notice" class="room-notice" role="status" aria-live="polite"></p>
           <h3>Players</h3>
           <ul id="room-roster" class="room-roster" aria-label="Players in this room"></ul>
           <button class="action-link ready-toggle" id="room-ready-toggle" type="button" aria-pressed="false" disabled>Mark ready</button>
-          <button class="action-link" id="room-leave" type="button">Leave Room</button>
           <p id="match-status" class="match-status" role="status" aria-live="polite"></p>
           <button class="action-link" id="room-start" type="button" hidden disabled>Start match</button>
           <section class="match-settings" aria-labelledby="match-settings-title">
@@ -82,7 +91,8 @@
           </section>
         </section>
 
-        <section class="card game-panel" id="game-panel" aria-labelledby="game-title" tabindex="-1" hidden>
+        </div>
+        <section data-screen="game completion" class="card game-panel" id="game-panel" aria-labelledby="game-title" tabindex="-1" hidden>
           <h2 id="game-title">Shared match</h2>
           <p id="game-round"></p>
           <progress id="game-progress" aria-label="Completed rounds" max="1" value="0"></progress>
@@ -127,19 +137,34 @@
           </section>
         </section>
 
-        <section class="card choice-panel" id="create-room" aria-labelledby="create-title" tabindex="-1">
+        <section class="card choice-panel" hidden data-screen="create-room" id="create-room" aria-labelledby="create-title" tabindex="-1">
           <h2 id="create-title">Create a room</h2>
           <form id="create-room-form" data-room-form="create" novalidate>
             <label for="create-display-name">Your display name</label>
             <input id="create-display-name" name="displayName" type="text" maxlength="24" autocomplete="nickname" required aria-describedby="create-name-help">
             <p class="field-help" id="create-name-help">Use 1–24 characters. Control characters are not allowed.</p>
+            <label for="initial-rounds">Rounds (blank for unlimited)</label>
+            <input id="initial-rounds" name="initialRounds" type="number" min="1" max="1000" value="5">
+            <label for="initial-timer">Turn timer</label>
+            <select id="initial-timer" name="initialTimer">
+              <option value="">No timer</option><option value="30">30 seconds</option>
+              <option value="60">60 seconds</option><option value="90">90 seconds</option>
+            </select>
+            <label for="initial-visibility">Visibility</label>
+            <select id="initial-visibility" name="initialVisibility"><option value="private">Private</option><option value="public">Public</option></select>
+            <label for="initial-scoring">Scoring mode</label>
+            <select id="initial-scoring" name="initialScoring">
+              <option value="pairwise">Individual pairwise</option>
+              <option value="collective">Collective</option>
+              <option value="hybrid">Hybrid (50/50)</option>
+            </select>
+            <p class="field-help">For collective or hybrid scoring, assign teams in the lobby once players join.</p>
             <button class="action-link" type="submit">Create room</button>
             <p class="form-feedback" data-form-feedback role="status" aria-live="polite"></p>
           </form>
-          <a class="back-link" href="#page-title">Back to room options</a>
         </section>
 
-        <section class="card choice-panel" id="join-room" aria-labelledby="join-title" tabindex="-1">
+        <section class="card choice-panel" hidden data-screen="join-room" id="join-room" aria-labelledby="join-title" tabindex="-1">
           <h2 id="join-title">Join a room</h2>
           <form id="join-room-form" data-room-form="join" novalidate>
             <label for="join-display-name">Your display name</label>
@@ -151,7 +176,6 @@
             <button class="action-link" type="submit">Join room</button>
             <p class="form-feedback" data-form-feedback role="status" aria-live="polite"></p>
           </form>
-          <a class="back-link" href="#page-title">Back to room options</a>
         </section>
       </div>
     </main>

@@ -36,7 +36,7 @@ export function bindLobbyForms(socket) {
 
   const setBusy = (busy) => {
     for (const form of forms) {
-      for (const control of form.querySelectorAll("button, input")) control.disabled = busy || completed || restarting;
+      for (const control of form.querySelectorAll("button, input, select")) control.disabled = busy || completed || restarting;
     }
   };
 
@@ -80,6 +80,16 @@ export function bindLobbyForms(socket) {
       displayNameInput.removeAttribute("aria-invalid");
 
       let payload = { displayName: nameResult.value };
+      if (action === "create" && form.querySelector("#initial-rounds")?.name === "initialRounds") {
+        const raw = form.elements.namedItem("initialRounds").value;
+        const rounds = raw === "" ? null : Number(raw);
+        if (rounds !== null && (!Number.isInteger(rounds) || rounds < 1 || rounds > 1000)) {
+          showFeedback(form, "Use 1–1000 rounds or leave blank for unlimited.", "error");
+          return;
+        }
+        payload.settings = { rounds, turnTimerSeconds: Number(form.elements.namedItem("initialTimer").value) || null,
+          scoringMode: form.elements.namedItem("initialScoring").value, visibility: form.elements.namedItem("initialVisibility").value };
+      }
       if (action === "join") {
         const codeResult = normalizeRoomCode(roomCodeInput.value);
         if (codeResult.error) {

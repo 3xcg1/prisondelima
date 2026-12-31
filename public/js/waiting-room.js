@@ -6,10 +6,10 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
   if (!waitingRoom) return;
 
   const codeElement = waitingRoom.querySelector("#waiting-room-code");
-  const noticeElement = waitingRoom.querySelector("#room-notice");
+  const noticeElement = waitingRoom.querySelector("#room-notice") ?? document.querySelector("#room-notice");
   const rosterElement = waitingRoom.querySelector("#room-roster");
   const readyButton = waitingRoom.querySelector("#room-ready-toggle");
-  const leaveButton = waitingRoom.querySelector("#room-leave");
+  const leaveButton = waitingRoom.querySelector("#room-leave") ?? document.querySelector("#room-leave");
   const startButton = waitingRoom.querySelector("#room-start");
   const matchStatus = waitingRoom.querySelector("#match-status");
   const roundsSummary = waitingRoom.querySelector("#room-rounds");
@@ -125,9 +125,15 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
       : ownPlayer?.ready ? "Mark not ready" : "Mark ready";
   };
 
+  const needsTeams = room => {
+    if (!room.settings.scoringMode || room.settings.scoringMode === "pairwise") return false;
+    const assigned = new Set(room.settings.teams?.flat());
+    return assigned.size !== room.players.length || room.players.some(p => !assigned.has(p.playerId));
+  };
+
   const updateStartButton = () => {
     const ownPlayer = currentRoom?.players.find((player) => player.playerId === currentPlayerId);
-    const canStart = currentRoom?.state === "waiting" && currentRoom.players.filter((player) => player.connected && player.ready).length >= MIN_PLAYERS_TO_START;
+    const canStart = currentRoom?.state === "waiting" && !needsTeams(currentRoom) && currentRoom.players.filter((player) => player.connected && player.ready).length >= MIN_PLAYERS_TO_START;
     startButton.hidden = !ownPlayer?.isHost;
     startButton.disabled = !socket.connected || recovering || !canStart || hasPendingAction();
     startButton.textContent = pendingStart ? "Starting…" : "Start match";
@@ -137,6 +143,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
     if (room.state === "countdown") matchStatus.textContent = "Match countdown in progress…";
     else if (room.state === "in_match") matchStatus.textContent = "Match in progress. All room members participate below.";
     else if (room.players.length < MIN_PLAYERS_TO_START) matchStatus.textContent = `Waiting for at least ${MIN_PLAYERS_TO_START} players (${room.players.length} joined).`;
+    else if (needsTeams(room)) matchStatus.textContent = "The host must assign teams and save match settings before starting.";
     else if (room.players.filter((player) => player.ready && player.connected).length < MIN_PLAYERS_TO_START) matchStatus.textContent = `At least ${MIN_PLAYERS_TO_START} connected players must be ready to start.`;
     else matchStatus.textContent = `At least ${MIN_PLAYERS_TO_START} players are ready. The host can start the match.`;
   };
@@ -372,6 +379,7 @@ export function bindWaitingRoom(socket, { onMembershipChange = () => {}, onRoomC
     currentPlayerId = null;
     currentRoom = null;
     waitingRoom.hidden = true;
+    noticeElement.textContent = "";
     codeElement.textContent = "";
     rosterElement.replaceChildren();
     readyButton.disabled = true;

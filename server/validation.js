@@ -114,9 +114,15 @@ export function validateRoomCreate(payload) {
   if (!isPlainObject(payload)) {
     throw new ValidationError("Payload must be an object.");
   }
-  requireExactKeys(payload, ["displayName"]);
-
-  return { displayName: normalizeDisplayName(payload.displayName) };
+  const displayName = normalizeDisplayName(payload.displayName);
+  if (!Object.hasOwn(payload, "settings")) {
+    requireExactKeys(payload, ["displayName"]);
+    return { displayName };
+  }
+  requireExactKeys(payload, ["displayName", "settings"]);
+  if (!isPlainObject(payload.settings)) throw new ValidationError("Invalid initial settings.");
+  requireExactKeys(payload.settings, ["rounds", "turnTimerSeconds", "visibility", "scoringMode"]);
+  return { displayName, settings: validateRoomSettingsUpdate(payload.settings) };
 }
 
 export function validateRoomJoin(payload) {

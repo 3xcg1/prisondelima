@@ -42,6 +42,8 @@ export function createApplication({ config = createConfig(), logger = createLogg
     response.setHeader("Cache-Control", "no-store");
     response.json({ status: "ok" });
   });
+  // Keep both existing entry URLs on the same session-aware application.
+  app.get(["/", "/index.html"], (_request, response) => response.sendFile(path.join(publicDirectory, "lobby.html")));
   app.use(express.static(publicDirectory));
   app.use(createNotFoundHandler());
   app.use(createHttpErrorHandler(logger));

@@ -1,6 +1,6 @@
 # Screen navigation and report boundaries
 
-**Approved target.** M3.5 covers the live match screens. M4 covers private analysis and facilitator reporting. M3.5 acceptance mapping is complete. Screen implementation and M4 remain unstarted. See the [roadmap](../TODO.md) and [gameplay rules](gameplay-rules.md).
+**Approved target.** M3.5 covers the live match screens. M4 covers private analysis and facilitator reporting. M3.5 acceptance mapping is complete. M3.5-08 and 09 use a shared document. M4 remains unstarted. See the [roadmap](../TODO.md) and [gameplay rules](gameplay-rules.md).
 
 ## Screen responsibilities
 
@@ -27,9 +27,11 @@ Personal Analysis is a separate destination from Home. A player's room role alon
 
 ## Continuity
 
-M3 currently renders forms, waiting room, play and results in the lobby document. The target separates those screens while preserving session identity, server state, connection feedback and private recovery credentials. Navigation must not act as an implicit leave, resubmit a choice, change a deadline or expose another player's data. On recovery, use the authoritative room and match snapshots to restore the appropriate screen even if the round changed.
+Both `/` and `/lobby.html` serve the same document. The public routes are Home, `#create-room` and `#join-room`. Session membership takes priority over browser history. The app displays recovery until the server supplies a room and, for an active room, a match snapshot. The room owns the lobby and countdown. The match phase owns play and completion. No credentials appear in URLs. Explicit leave returns to Home.
 
-Use [D11–D12](pre-m4-architecture-review.md#decision-register) for progression and unlimited matches. The earlier five-second example does not establish the approved timing. A single document with a shared Socket.IO connection was an implementation suggestion.
+Create Room sends optional validated rounds, timer, visibility and scoring mode with the host name. Existing name-only clients retain the defaults. Team modes require the host to assign the roster after players join. The server checks the roster again before countdown. Personal Analysis is labelled as future functionality. Navigation must not act as an implicit leave, resubmit a choice, change a deadline or expose another player's data. On recovery, use the authoritative room and match snapshots to restore the appropriate screen even if the round changed.
+
+Use [D11–D12](pre-m4-architecture-review.md#decision-register) for progression and unlimited matches. The earlier five-second example does not establish the approved timing.
 
 ## Active Game design proposal
 

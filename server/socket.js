@@ -104,12 +104,13 @@ export function registerSocketHandlers(io, logger, { roomRegistry = new RoomRegi
       socket,
       "room:create",
       validateRoomCreate,
-      async ({ displayName }) => {
+      async ({ displayName, settings }) => {
         const room = createRoomForSocket({
           registry: roomRegistry,
           socketId: socket.id,
           displayName,
         });
+        if (settings) Object.assign(room.settings, settings);
         const reconnectToken = issueReconnectTokenForSocket({ registry: roomRegistry, socketId: socket.id });
         await socket.join(room.code);
         logger.info("room.created", {

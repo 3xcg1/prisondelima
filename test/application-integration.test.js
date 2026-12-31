@@ -150,13 +150,13 @@ test("serves the frontend and returns a safe 404 response", async () => {
   assert.equal(homeResponse.status, 200);
   const homeHtml = await homeResponse.text();
   assert.match(homeHtml, /Prisoner's Dilemma/);
-  assert.match(homeHtml, /href="\/lobby\.html"/);
+  assert.match(homeHtml, /href="#create-room"/);
 
   const lobbyResponse = await fetch(`http://127.0.0.1:${port}/lobby.html`);
   assert.equal(lobbyResponse.status, 200);
   const lobbyHtml = await lobbyResponse.text();
   assert.match(lobbyHtml, /aria-label="Main navigation"/);
-  assert.match(lobbyHtml, /href="\/"/);
+  assert.equal(homeHtml, lobbyHtml);
   assert.match(lobbyHtml, /href="#create-room"/);
   assert.match(lobbyHtml, /href="#join-room"/);
   assert.match(lobbyHtml, /id="create-room"/);
@@ -1122,4 +1122,18 @@ test("team settings require an exact roster at save and at start", () => {
   updateRoomMatchSettingsForSocket({ ...request, scoringMode: "pairwise" });
   assert.equal(room.settings.teams, undefined);
   assert.equal(requestRoomStartForSocket(request).state, "countdown");
+});
+
+test("invalid create settings cannot create a partial room or inject team membership", async t => {
+  const { socket } = await connectTestSocket(t);
+  const settings = { rounds: 7, turnTimerSeconds: 60, scoringMode: "hybrid", visibility: "public" };
+  for (const invalid of [{ rounds: 0 }, { visibility: "unknown" }, { turnTimerSeconds: 1 },
+    { scoringMode: "unknown" }, { teams: [["forged"], ["other"]] }]) {
+    const denied = waitForEvent(socket, "app:error");
+    socket.emit("room:create", { displayName: "Host", settings: { ...settings, ...invalid } });
+    await denied;
+  }
+  const created = waitForEvent(socket, "room:created");
+  socket.emit("room:create", { displayName: "Host", settings });
+  assert.deepEqual((await created)[0].room.settings, settings);
 });

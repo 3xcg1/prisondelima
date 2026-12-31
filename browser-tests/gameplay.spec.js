@@ -16,12 +16,14 @@ async function openMatch(browser, rounds = "1", beforeNavigation = async () => {
     await expect(page.locator("#connection-status")).toContainText("Connected to");
   }
   const host = players[0].page;
+  await host.locator('a[href="#create-room"]').click();
   await host.locator("#create-display-name").fill(names[0]);
   await host.locator("#create-room-form button").click();
   await expect(host.locator("#waiting-room-code")).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/);
   const code = await host.locator("#waiting-room-code").innerText();
   for (let index = 1; index < players.length; index += 1) {
     const page = players[index].page;
+    await page.locator('a[href="#join-room"]').click();
     await page.locator("#join-display-name").fill(names[index]);
     await page.locator("#join-room-code").fill(code);
     await page.locator("#join-room-form button").click();
@@ -237,6 +239,7 @@ test("a real server restart ends the old browser match and permits a fresh room"
       await expect(page.locator("#join-display-name")).toBeEnabled();
       expect(await page.evaluate(() => sessionStorage.getItem("prisoners-dilemma.room-reconnect-token"))).toBeNull();
     }
+    await host.locator('a[href="#create-room"]').click();
     await host.locator("#create-display-name").fill("After restart");
     await host.locator("#create-room-form button").click();
     await expect(host.locator("#waiting-room-code")).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/);

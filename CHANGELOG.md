@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Navigation and room setup
+
+- Separate Home, Create Room, Join Room and Lobby on one connection. Restore authoritative room and match state before allowing entry actions.
+- Validate host configuration on room creation and assign teams in the lobby. Preserve name-only requests, refresh recovery, host permissions and explicit leave.
+
 ## M3.5 — Capacity evaluation
 
 - Measure all scoring modes across six room sizes and exercise concurrent deadlines in two 60-player rooms. Verify scores and history after every guest reconnects.

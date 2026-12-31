@@ -15,6 +15,7 @@ async function openPlayer(browser) {
 }
 
 async function create(page, name = "Host") {
+  await page.locator('a[href="#create-room"]').click();
   await page.locator("#create-display-name").fill(name);
   await page.locator("#create-room-form button").click();
   await expect(page.locator("#waiting-room-code")).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/);
@@ -22,6 +23,7 @@ async function create(page, name = "Host") {
 }
 
 async function join(page, code, name) {
+  await page.locator('a[href="#join-room"]').click();
   await page.locator("#join-display-name").fill(name);
   await page.locator("#join-room-code").fill(code);
   await page.locator("#join-room-form button").click();
@@ -249,4 +251,34 @@ test("four-player lobby enforces two ready players, cancels on leave, then start
     await expect(page.locator("#room-roster li")).toHaveCount(4);
   }
   await cleanup(players);
+});
+
+test("home routes and initial host settings survive navigation and recovery", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('[data-screen="home"]')).toBeVisible();
+  await expect(page.locator("#create-room")).toBeHidden();
+  await page.locator('a[href="#join-room"]').click();
+  await expect(page.locator("#join-room")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('[data-screen="home"]')).toBeVisible();
+  await page.locator('a[href="#create-room"]').click();
+  await expect(page.locator("#join-room")).toBeHidden();
+  await page.locator("#create-display-name").fill("Host");
+  await page.locator("#initial-rounds").fill("7");
+  await page.locator("#initial-timer").selectOption("60");
+  await page.locator("#initial-visibility").selectOption("public");
+  await page.locator("#initial-scoring").selectOption("hybrid");
+  await page.locator("#create-room-form button").click();
+  await expect(page.locator("#room-rounds")).toHaveText("7");
+  const code = await page.locator("#waiting-room-code").innerText();
+  await page.evaluate(() => { location.hash = "join-room"; });
+  await expect(page).toHaveURL(/#lobby$/);
+  await page.reload();
+  await expect(page.locator("#waiting-room-code")).toHaveText(code);
+  await expect(page.locator("#room-turn-timer")).toHaveText("60 seconds");
+  await expect(page.locator("#room-visibility")).toHaveText("Public");
+  await expect(page.locator("#scoring-choice")).toHaveValue("hybrid");
+  await expect(page.locator("#scoring-teams")).toBeVisible();
+  await page.locator("#room-leave").click();
+  await expect(page.locator('[data-screen="home"]')).toBeVisible();
 });

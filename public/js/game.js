@@ -1,7 +1,7 @@
 import { formatMove, renderStandings, renderSummary, renderRoundHistory } from "./scoreboard.js";
 
 /** Bind one shared match to the existing room connection and private identity. */
-export function bindGame(socket) {
+export function bindGame(socket, showPhase = () => {}) {
   const panel = document.querySelector("#game-panel");
   if (!panel) return () => {};
   const find = (selector) => panel.querySelector(selector);
@@ -51,6 +51,7 @@ export function bindGame(socket) {
       return;
     }
     const opening = panel.hidden;
+    showPhase(match.phase);
     panel.hidden = false;
     if (opening) panel.focus();
     const unavailable = !socket.connected || recovering || pending !== null;

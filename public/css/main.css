@@ -156,3 +156,25 @@ th { background: #f3f4f6; }
 #scoring-teams { min-width: 0; overflow-wrap: anywhere; }
 #team-members label { display: block; padding: .3rem 0; }
 #team-members input { width: auto; margin-right: .4rem; }
+
+body { background: #f3f4f9; color: #20243c; }
+.page-shell { align-items: start; padding: 1rem clamp(.85rem, 2vw, 2rem) 3rem; }
+.page-content { width: min(100%, 64rem); }
+.site-nav { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1rem; min-height: 3.6rem; border-bottom: 1px solid #d8dcea; padding-bottom: .7rem; }
+.brand { color: #4338ca; margin-right: auto; }
+.site-nav .status { font-size: .8rem; font-weight: 500; }
+.site-nav .back-link { display: none; }
+body:is([data-page="create-room"], [data-page="join-room"]) .site-nav .back-link { display: inline; }
+.card { border: 1px solid #dce0ee; box-shadow: 0 4px 12px #252e5906; }
+.choice-panel, .waiting-room { max-width: 38rem; margin: 0 auto; }
+#room-notice:empty, body:is([data-page="game"],[data-page="completion"]) #room-notice { display: none; }
+.room-notice { margin: 0; text-align: center; }
+.analysis { background: #f9fafb; color: #626984; border-style: dashed; }
+.action-card[href]:hover { background: #eef2ff; border-color: #6557d6; }
+button[type="submit"], #room-start { background: #5045c7; color: white; }
+
+#room-leave, #session-code { display: none; }
+body:is([data-page="lobby"], [data-page="game"], [data-page="completion"]) #room-leave {
+  display: inline-block; background: transparent; color: #a12c40; margin: 0; padding: .65rem .1rem;
+}
+body:is([data-page="game"], [data-page="completion"]) #session-code { display: inline; font-size: .85rem; }
