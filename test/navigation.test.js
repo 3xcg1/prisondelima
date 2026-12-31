@@ -16,3 +16,17 @@ test("recovery, room and match state override stale navigation", () => {
     for (const phase of ["finished", "aborted"]) assert.equal(screenFor(hash, true, "in_match", phase), "completion");
   }
 });
+
+test("a delayed choice confirmation cannot roll back a newer private version", async () => {
+  const { isStaleSnapshot } = await import("../public/js/game.js");
+  const current = { matchId: "one", round: 1, revision: 1, ownChoiceVersion: 2 };
+  assert.equal(isStaleSnapshot(current, { ...current, ownChoiceVersion: 1 }), true);
+  assert.equal(isStaleSnapshot(current, { ...current, ownChoiceVersion: 3 }), false);
+  // Public changes such as the host's participation update can share both versions.
+  assert.equal(isStaleSnapshot(current, { ...current }), false);
+  const next = { ...current, round: 2, revision: 4, ownChoiceVersion: 0 };
+  assert.equal(isStaleSnapshot(current, next), false);
+  assert.equal(isStaleSnapshot(next, current), true);
+  assert.equal(isStaleSnapshot(next, { ...current, matchId: "two", ownChoiceVersion: 0 }), false);
+  assert.equal(isStaleSnapshot(null, current), false);
+});

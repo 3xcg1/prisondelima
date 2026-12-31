@@ -1,5 +1,13 @@
 import { formatMove, renderStandings, renderSummary, renderRoundHistory } from "./scoreboard.js";
 
+// Private acknowledgements can share the same public revision. A new round
+// resets the private counter, while a rematch resets both counters.
+export function isStaleSnapshot(current, incoming) {
+  if (!current || current.matchId !== incoming.matchId) return false;
+  return incoming.revision < current.revision ||
+    (incoming.round === current.round && incoming.ownChoiceVersion < current.ownChoiceVersion);
+}
+
 /** Bind one shared match to the existing room connection and private identity. */
 export function bindGame(socket, showPhase = () => {}) {
   const panel = document.querySelector("#game-panel");
@@ -186,7 +194,7 @@ export function bindGame(socket, showPhase = () => {}) {
 
   socket.on("match:state", ({ match: incoming }) => {
     if (!room || room.state !== "in_match" || !incoming.players.some((player) => player.playerId === playerId)) return;
-    if (match?.matchId === incoming.matchId && incoming.revision < match.revision) return;
+    if (isStaleSnapshot(match, incoming)) return;
     const previousHistory = match?.matchId === incoming.matchId ? match.history : [];
     const historyOffset = incoming.historyOffset ?? 0;
     if (historyOffset > previousHistory.length) {

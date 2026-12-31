@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Local acceptance complete
+
+- Prevent delayed private confirmations from reverting a player's newer choice while preserving counter resets for new rounds and rematches.
+- Record 122 passing Node tests and 34 passing Chromium tests, the disclosure and logging checks, and remaining online verification limits. M4 remains unstarted.
+
 ## M3.5 — Local capacity acceptance
 
 - Add a repeatable loopback capacity check for all three modes and simultaneous deadlines, plus isolated rendering limits for the final mobile screen. Existing room limits stay unchanged.

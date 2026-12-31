@@ -192,10 +192,10 @@ project/
 
 ## Gameplay direction before M4
 
-This section governs future gameplay and navigation. The original flow, page layout, controls and scoring descriptions below preserve earlier design context and M3 behaviour where implemented. They do not override these targets. Original milestone acceptance criteria remain attached to their milestones. See the [roadmap](TODO.md).
+This section governs current gameplay and navigation. The original flow, page layout, controls and scoring descriptions below preserve earlier design context and M3 behaviour where implemented. They do not override these targets. Original milestone acceptance criteria remain attached to their milestones. See the [roadmap](TODO.md).
 
-- **Implemented and locally verified.** The [M3 contract](docs/m3-gameplay-contract.md) and [verification record](docs/milestone-3-verification.md) cover one shared all-pairs match, locked moves, timeout Defect, paused recovery and acknowledgement-based progression. Online acceptance remains pending.
-- **Approved target, implementation underway.** M3.5-03 supersedes the M3 choice lock and automatic reveal on full participation. M3.5-04 replaces automatic timeout Defect with abstentions, nonempty voting ties resolving to Defect and whole-round No Decision. M3.5-05 keeps deadlines running during reconnects. See the [current event contract](docs/m3-gameplay-contract.md). Follow the [gameplay rules](docs/gameplay-rules.md) and [screen responsibilities](docs/interface-navigation.md) for M3.5 and later planning. Existing functionality remains until separately approved implementation.
+- **Historical M3 baseline.** The [M3 contract](docs/m3-gameplay-contract.md) and [verification record](docs/milestone-3-verification.md) cover one shared all-pairs match, locked moves, timeout Defect, paused recovery and acknowledgement-based progression. Online acceptance remains pending.
+- **M3.5 live gameplay.** M3.5-03 supersedes the M3 choice lock and automatic reveal on full participation. M3.5-04 replaces automatic timeout Defect with abstentions, nonempty voting ties resolving to Defect and whole-round No Decision. M3.5-05 keeps deadlines running during reconnects. See the [current event contract](docs/m3-gameplay-contract.md). Follow the [gameplay rules](docs/gameplay-rules.md) and [screen responsibilities](docs/interface-navigation.md) for M3.5 and later planning.
 - **D01–D15 APPROVED.** The [decision register](docs/pre-m4-architecture-review.md#decision-register) records the design requirements. The [roadmap](TODO.md) tracks implementation dependencies and acceptance criteria separately.
 
 ### Approved gameplay target
@@ -810,7 +810,7 @@ Wait for approval.
 MILESTONE 3.5 — GAMEPLAY REFINEMENT AND SCREEN NAVIGATION
 ====================================================
 
-Acceptance mapping and editable round closure are implemented. Preserve M3 acceptance evidence. Trace affected rules to the approved decision text. Verify revised gameplay, recovery, screen transitions and capacity against the [future acceptance plan](docs/pre-m4-architecture-review.md#future-acceptance-plan). Record tested limits and outstanding risks. Stop for review before M4.
+All 12 M3.5 tasks passed [local acceptance](docs/pre-m4-architecture-review.md#m35-12-local-acceptance). The [capacity checks](docs/pre-m4-architecture-review.md#final-local-capacity-checks) support retaining current configuration. Earlier M3 online acceptance remains separate. Stop for review before M4.
 
 ====================================================
 MILESTONE 4

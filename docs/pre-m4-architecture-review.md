@@ -2,7 +2,7 @@
 
 This review records the gap between the [M3 contract](m3-gameplay-contract.md) at `8efc9e8` and the approved [gameplay](gameplay-rules.md) and [screen](interface-navigation.md) targets. [M3 verification](milestone-3-verification.md) remains the evidence for that implementation. The [roadmap](../TODO.md) preserves outstanding online acceptance separately from future work.
 
-## Implemented and locally verified baseline
+## Historical M3 baseline
 
 | Area | M3 evidence and behaviour | Technical implementation dependency |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ This review records the gap between the [M3 contract](m3-gameplay-contract.md) a
 | Recovery | `server/match-service.js` coordinates timers and snapshots. The engine freezes time and reconstructs the deadline. Grace expiry or departure aborts play. | Retain identity and credential rotation. Reconcile original deadlines with disconnected membership and host loss. |
 | Progression and screens | All players acknowledge a reveal. The last finite round finishes directly. `public/lobby.html` contains waiting, game and summary panels. | Preserve the final round's points during transition and support recovery to the correct screen. |
 
-The current engine, integration and browser tests intentionally cover M3 locks, timeout defaults, acknowledgement and pause behaviour. Preserve their historical results. Any future replacement assertions require approved rule changes and coverage of the retained safeguards.
+The original M3 tests covered locks, timeout defaults, acknowledgement and paused recovery. The [current gameplay contract](m3-gameplay-contract.md) records the M3.5 changes.
 
 ## Decision register
 
@@ -57,7 +57,7 @@ D02 covers collective payoffs and D06 covers one silent team. Neither follows fr
 
 ### M3.5-01 acceptance map
 
-These are future checks. The map is complete when each decision identifies a scenario, the observable server response and the relevant player control or M4 destination. Passing the map review does not establish that the game passes the scenarios.
+This original acceptance map links each decision to a scenario and a player control or M4 destination. See the [local acceptance record](#m35-12-local-acceptance) for executed checks.
 
 Use independent host and guest sessions. Capture each recipient's `match:state` from `server/match-service.js` and compare the projections from `server/gameEngine.js` with the rendered controls in `public/lobby.html`. Compare private fields per recipient, including after recovery. Check common results by match and round. Compare incremental history with the corresponding suffix of a recovered full history.
 
@@ -87,7 +87,7 @@ For M3.5-08 through 10 repeat navigation with keyboard and mobile controls, refr
 
 For n players, fully submitted pairwise scoring evaluates n(n − 1)/2 pairs. At 20 players this is 190 pairs, at 40 it is 780 and at 60 it is 1,770. Pair counts alone cannot establish service capacity.
 
-Plan staged tests at 2, 8, 20, 32, 40 and 60 participants. Sizes above 32 require separately authorized future capacity work. Measure round resolution latency, message volume, memory, history recovery and browser responsiveness during bursts of edits, simultaneous deadlines, reconnects and long matches. Separate automated connections from independent human devices. Agree acceptance thresholds and review evidence before claiming support or increasing operational limits.
+Plan staged tests at 2, 8, 20, 32, 40 and 60 participants. Operational sizes above 32 require separate authorization. Measure round resolution latency, message volume, memory, history recovery and browser responsiveness during bursts of edits, simultaneous deadlines, reconnects and long matches. Separate automated connections from independent human devices. Agree acceptance thresholds and review evidence before claiming support or increasing operational limits.
 
 Before M4 persistence design, apply D13–D15 to reporting access and document which rules version, settings, roster, final choices, abstentions, outcomes, score components, totals and completion status must be reproducible. Review durable storage, migration, backup and restoration separately. Current process-local recovery cannot survive replacement of the server. See the [staging constraints](render-staging.md).
 
@@ -204,3 +204,18 @@ The limits allow roughly twice the previous worst action and recovery times with
 For two concurrent 60-player hybrid rooms, deadlines were 29 ms apart (limit 500). Both submission bursts finished within 85 ms (limit 350). Last recipients received results 23 and 63 ms after deadline (allowed 0–500). Recovery took 766 and 1,264 ms (limit 2,500 each). The combined trial delivered 4,140 state messages, 78.55 MiB (limit 110), with 202.1 MiB peak RSS (limit 320).
 
 The final mobile completion screen at 360 × 800 restored 1,000 rounds and 60 standings in each mode. Pairwise, collective and hybrid snapshots were 8,521,034, 11,068,331 and 11,203,384 bytes respectively (limit 14 MiB). Rendering and layout took 26.7, 25.3 and 23.5 ms (limit 100). These measurements exclude transfer and parsing. A large reconnect burst over a slow link, independent devices, sleeping servers and process restarts remain outside this local performance result.
+
+## M3.5-12 local acceptance
+
+**Passed on 31 December 2026.** M3.5 closes with the existing operational limits. The M3 online acceptance tasks remain open. M4 requires separate approval.
+
+| Check | Verified result |
+| --- | --- |
+| `npm test` | 122 passed, none skipped. Covers scoring, room permissions, stale actions, timing, recovery, rate limits and error handling. |
+| `npm run test:browser -- --workers=3 --fully-parallel` | 34 Chromium cases passed against a local server started by `npm start`. Includes mobile and desktop screen transitions, both player roles, 20 WebSocket clients, recovery, interrupted results and rematch. |
+| Submission disclosure | Only the host sees other participation flags. Guest views exclude peer flags even on refresh and in expanded standings. All clients receive the same closed history. Private version checks prevent a delayed confirmation from rolling back a newer choice. |
+| Error and log review | Rejected gameplay events return stable error codes without stacks. Transition logs use match metadata. Integration checks inspect both output streams for reconnect-token fields, submitted choices and vote data. |
+| Performance | [All local capacity checks](#final-local-capacity-checks) passed for the current screens and submission protocol. |
+| Dependencies and build | `npm audit --audit-level=high` reported zero vulnerabilities. The project has no build script. Express serves the static client directly. |
+
+The evidence covers simulated clients and Chromium on this machine. Independent-device tests over real networks, including large simultaneous history transfers, remain outside the local result. Runtime state is in memory and cannot survive process replacement. Historical measurements above remain tied to their original workloads and versions.
