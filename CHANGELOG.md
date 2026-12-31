@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## M3.5 — Local capacity acceptance
+
+- Add a repeatable loopback capacity check for all three modes and simultaneous deadlines, plus isolated rendering limits for the final mobile screen. Existing room limits stay unchanged.
+
 ## M3.5 — Guest submission privacy
 
 - Restrict open-round participation indicators to the host and each player's own confirmation. Keep other guests' progress out of expanded standings, reconnect snapshots and shared revision counts.

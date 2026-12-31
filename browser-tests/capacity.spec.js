@@ -49,7 +49,11 @@ async function renderHistory(page, mode, firstAward, laterAward) {
     document.querySelector("#game-panel").getBoundingClientRect();
     return performance.now() - start;
   }, snapshot);
-  console.log(mode, "Recovery JSON bytes", Buffer.byteLength(JSON.stringify(snapshot)), "render + layout ms", renderMs);
+  const snapshotBytes = Buffer.byteLength(JSON.stringify(snapshot));
+  console.log(mode, "Recovery JSON bytes", snapshotBytes, "render + layout ms", renderMs);
+  expect(snapshotBytes).toBeLessThanOrEqual(14 * 1024 ** 2);
+  // Compare timings only in the isolated local acceptance run, never under parallel CI load.
+  if (process.env.CHECK_LOCAL_CAPACITY === "1") expect(renderMs).toBeLessThanOrEqual(100);
   await expect(page.locator("#game-standings tbody tr")).toHaveCount(60);
   await expect(page.locator("#game-history-round option")).toHaveCount(1000);
   await expect(page.locator("#game-history-round")).toHaveValue("1000");

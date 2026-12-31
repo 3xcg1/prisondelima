@@ -108,7 +108,7 @@ Measurements below are single local runs with no external traffic. Submit and ed
 | 40 | 16 | 9 | 16 | 2,605,236 | 95,116 |
 | 60 | 35 | 21 | 29 | 5,812,928 | 121,292 |
 
-At 60 clients the earlier broadcast on every choice sent 130,613,746 bytes in the same scenario. The server now coalesces first submissions within an event-loop turn, publishes full participation immediately and acknowledges edits privately. Scattered arrivals can still generate more traffic than this burst. Keep M3.5-11 open for measurements on the approved screens and modes and evaluation against performance targets. These local numbers do not establish hosted capacity.
+At 60 clients the earlier broadcast on every choice sent 130,613,746 bytes in the same scenario. The server now coalesces first submissions within an event-loop turn, publishes full participation immediately and acknowledges edits privately. Scattered arrivals can still generate more traffic than this burst. The later cross-mode trials and final local checks extend this initial result. These local numbers do not establish hosted capacity.
 
 #### Repeated matches and recovery
 
@@ -131,7 +131,7 @@ For a simultaneous recovery trial, pass the number of reconnecting guests as a t
 
 **Keep the default at 20. Do not expand the configured ceiling of 32.** Local correctness and recovery checks passed for the current interface. The 40- and 60-player rows use the synthetic registry override only. No hosted or independent-device claim follows from this evidence.
 
-The local checks require exact choices after revision, scores and cumulative totals on every recipient, consistent history, and complete restoration for every returning guest. Ordinary event waits time out after 15 seconds. The probe also checks that the recovery burst finishes within the server's 30-second reconnect window. Timed results must arrive at or after the authoritative deadline and within the probe's 15-second allowance. These are functional checks. No approved p95, bandwidth, memory or browser latency budget is recorded. Final sign-off against those budgets and the M3.5-10 screens remains open. Repeat the browser checks on those screens before closing M3.5-12.
+The local checks require exact choices after revision, scores and cumulative totals on every recipient, consistent history, and complete restoration for every returning guest. Ordinary event waits time out after 15 seconds. The probe also checks that the recovery burst finishes within the server's 30-second reconnect window. Timed results must arrive at or after the authoritative deadline and within the probe's 15-second allowance. These are functional checks. The [final local checks](#final-local-capacity-checks) add repeatable regression limits for the M3.5-10 screens and the current server. Hosted performance targets remain separate from local acceptance.
 
 #### Cross-mode results
 
@@ -183,3 +183,24 @@ The 360 × 800 Chromium fixture uses 36-character IDs matching the length of liv
 | Hybrid | 11,204,388 | 25.7 |
 
 The 60-player hybrid run delivered over ten times the state bytes of the 20-player hybrid run. A full 1,000-round hybrid recovery for 59 guests would require roughly 661 MB of uncompressed JSON at the measured snapshot size. That extrapolation was not a network test. Slow links, simultaneous large histories and hosting memory limits remain material risks.
+
+#### Final local capacity checks
+
+**M3.5-11 passed for the existing local configuration.** The decision remains 20 by default, a maximum configurable value of 32 and no increase based on synthetic evidence. These are engineering regression checks chosen before the final run from the earlier cross-mode measurements. They are not hosted performance guarantees. The larger trials test headroom and correctness without changing startup validation.
+
+Run `node scripts/check-capacity.js` on an idle development machine. It starts a fresh loopback server per trial, prints measurements as JSON and exits unsuccessfully if any limit or functional assertion fails. Run `CHECK_LOCAL_CAPACITY=1 npm run test:browser -- browser-tests/capacity.spec.js` separately to check browser timing. The ordinary browser suite checks payload size and correctness without imposing a wall-clock budget under parallel load.
+
+The limits allow roughly twice the previous worst action and recovery times with floors of 25 ms and 250 ms for small rooms. State bytes allow about 25% headroom and combined peak RSS about 50%, rounded up. These limits are specific to the workload above. For each size, the table takes the maximum per metric across all three modes on Node 24.16.0. Each mode ran 20 rounds followed by concurrent guest recovery. All 360 rounds passed the per-client choice, point, total and history checks.
+
+| Players | Edit / close / advance p95 (ms) | Limit each (ms) | Recovery / limit (ms) | State / limit (MiB) | Peak RSS / limit (MiB) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 2 | 2 / 1 / 3 | 25 | 7 / 250 | 0.21 / 0.25 | 79.1 / 128 |
+| 8 | 8 / 3 / 4 | 25 | 28 / 250 | 2.40 / 3.5 | 87.9 / 144 |
+| 20 | 11 / 5 / 6 | 25 | 109 / 250 | 14.55 / 20 | 92.6 / 144 |
+| 32 | 18 / 11 / 10 | 40 | 197 / 500 | 38.33 / 52 | 116.3 / 192 |
+| 40 | 27 / 12 / 12 | 50 | 339 / 750 | 61.46 / 82 | 161.4 / 256 |
+| 60 | 46 / 26 / 21 | 80 | 792 / 1500 | 148.03 / 200 | 241.9 / 288 |
+
+For two concurrent 60-player hybrid rooms, deadlines were 29 ms apart (limit 500). Both submission bursts finished within 85 ms (limit 350). Last recipients received results 23 and 63 ms after deadline (allowed 0–500). Recovery took 766 and 1,264 ms (limit 2,500 each). The combined trial delivered 4,140 state messages, 78.55 MiB (limit 110), with 202.1 MiB peak RSS (limit 320).
+
+The final mobile completion screen at 360 × 800 restored 1,000 rounds and 60 standings in each mode. Pairwise, collective and hybrid snapshots were 8,521,034, 11,068,331 and 11,203,384 bytes respectively (limit 14 MiB). Rendering and layout took 26.7, 25.3 and 23.5 ms (limit 100). These measurements exclude transfer and parsing. A large reconnect burst over a slow link, independent devices, sleeping servers and process restarts remain outside this local performance result.

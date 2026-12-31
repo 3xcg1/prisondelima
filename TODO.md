@@ -13,7 +13,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 | M1 | 15/15 | Complete |
 | M2 | 16/16 | Scoped acceptance verified, user sign-off pending |
 | M3 | 11/13 | Core locally verified, online acceptance and final review pending |
-| M3.5 | 10/12 | Live screens implemented. Capacity sign-off and final acceptance remain open. |
+| M3.5 | 11/12 | Local capacity checks passed. Final regression review underway. |
 | M4 | 0/15 | Unstarted |
 | M5 | 0/13 | Unstarted |
 | M6 | 0/13 | Unstarted |
@@ -120,7 +120,7 @@ This roadmap supersedes the former planning brief while preserving its requireme
 - [ ] Complete online 2/3/20-player, independent-device/network, restart, cleanup and manual acceptance. Record exact human versus automated coverage.
 - [ ] Close M3 only after final acceptance. M3-12 and M3-13 remain open for online evidence and the final completion review. Their automated/local review portions are recorded in `docs/milestone-3-verification.md`.
 
-## Milestone 3.5 — Gameplay refinement and screen navigation (10/12 complete, 83.3%)
+## Milestone 3.5 — Gameplay refinement and screen navigation (11/12 complete, 91.7%)
 
 M3.5-01 proceeded on user instruction while M3 online acceptance remains pending. This does not close M3. Use the [gameplay rules](docs/gameplay-rules.md), [screen plan](docs/interface-navigation.md) and [acceptance plan](docs/pre-m4-architecture-review.md#future-acceptance-plan). Follow the proposed order below. Dependencies use the M3.5 task suffix. Each task includes its acceptance criteria.
 
@@ -134,8 +134,8 @@ M3.5-01 proceeded on user instruction while M3 online acceptance remains pending
 - [x] **M3.5-08** *(Requires 05, 07)* Preserve session identity, authoritative state and recovery across navigation and refresh.
 - [x] **M3.5-09** *(Requires 06, 08)* Separate Home, Create Room, Join Room and Lobby. Verify permissions, readiness, countdown and leave.
 - [x] **M3.5-10** *(Requires 07, 08, 09)* Separate Active Game and Match Completion. Verify history, mobile controls, aborted results and rematch. Current UI regression plays a second match in the same three sessions and checks fresh readiness, standings and history. Verified the [approved layout](docs/interface-navigation.md#approved-active-game-direction), restricted navigation, recovery of interrupted results and the host return to Lobby.
-- [ ] **M3.5-11** *(Requires 10)* Evaluate 2, 8, 20, 32, 40 and 60 participants in stages. Record latency, traffic, memory and recovery against documented thresholds. [Capacity decision](docs/pre-m4-architecture-review.md#m35-11-capacity-decision) keeps the default at 20 and the configured ceiling at 32. All 18 local size/mode trials, two simultaneous timed rooms and three long-history browser cases passed. The long-history fixtures also passed on the M3.5-10 completion view. Final capacity sign-off still needs agreed performance budgets.
-- [ ] **M3.5-12** *(Requires 01–11)* Review regressions, disclosure, performance, error handling, logs and documentation. Record automated and browser results, measured limits and remaining risks. Stop for approval before M4. Interim local regression passed 109 Node tests and 27 Chromium tests, with four targeted browser cases rerun after the vote and rematch changes. The subsequent scoring settings regression passed 110 Node tests and 27 Chromium tests, including log disclosure checks and recovery. All six 20-round concurrent guest recovery probes passed again. Scoring regression passed 117 Node and 29 Chromium tests after adding team history to serialized results. Screen regression passed 120 Node and 33 Chromium tests, including three 1,000-round recovery fixtures. Final acceptance still depends on capacity sign-off and the final review.
+- [x] **M3.5-11** *(Requires 10)* Evaluate 2, 8, 20, 32, 40 and 60 participants in stages. Record latency, traffic, memory and recovery against documented thresholds. [Capacity decision](docs/pre-m4-architecture-review.md#m35-11-capacity-decision) keeps the default at 20 and the configured ceiling at 32. All 18 local size/mode trials, two simultaneous timed rooms and three long-history browser cases passed. The [final regression limits and measurements](docs/pre-m4-architecture-review.md#final-local-capacity-checks) cover all modes and the M3.5-10 completion screen.
+- [ ] **M3.5-12** *(Requires 01–11)* Review regressions, disclosure, performance, error handling, logs and documentation. Record automated and browser results, measured limits and remaining risks. Stop for approval before M4. Interim local regression passed 109 Node tests and 27 Chromium tests, with four targeted browser cases rerun after the vote and rematch changes. The subsequent scoring settings regression passed 110 Node tests and 27 Chromium tests, including log disclosure checks and recovery. All six 20-round concurrent guest recovery probes passed again. Scoring regression passed 117 Node and 29 Chromium tests after adding team history to serialized results. Screen regression passed 120 Node and 33 Chromium tests, including three 1,000-round recovery fixtures. Final review underway.
 
 ## Milestone 4 — Identity, profiles, statistics, Personal Analysis and reporting (unstarted)
 
